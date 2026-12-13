@@ -1,0 +1,6 @@
+applicationType: default
+defaultPackage: dev.credroster
+testFramework: junit
+sourceLanguage: java
+buildTool: gradle
+features: [ app-name, asciidoctor, cache-caffeine, control-panel, data, data-jdbc, email-mailtrap, email-template, gitignore, gradle, htmx, http-client, java, java-application, jdbc-hikari, junit, logback, management, micrometer, micrometer-prometheus, micronaut-aot, micronaut-build, micronaut-configuration-validation-gradle-plugin, micronaut-http-validation, multi-tenancy, netty-server, openapi, postgres, readme, redoc, security-jwt, security-oauth2, security-processor, serialization-jackson, shade, static-resources, testcontainers, validation, yaml, yaml-build ]

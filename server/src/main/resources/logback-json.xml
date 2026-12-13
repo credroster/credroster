@@ -1,0 +1,15 @@
+<included>
+    <!-- One JSON object a line: timestamp (epoch milliseconds), level, threadName, loggerName, formattedMessage, throwable. -->
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="ch.qos.logback.classic.encoder.JsonEncoder">
+            <withContext>false</withContext>
+            <withMessage>false</withMessage>
+            <withFormattedMessage>true</withFormattedMessage>
+            <withSequenceNumber>false</withSequenceNumber>
+            <withNanoseconds>false</withNanoseconds>
+            <withMDC>false</withMDC>
+            <withKVPList>false</withKVPList>
+            <withArguments>false</withArguments>
+        </encoder>
+    </appender>
+</included>

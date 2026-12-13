@@ -1,0 +1,79 @@
+# What Credroster needs to run locally: its database, its secret store and sign-in. The manual test plans that need
+# other services (WireMock, Gitea, Vault) have their own compose files under docs/testing/. Run from the repository root:
+#   docker compose -f docs/dev/docker-compose.deps.yaml up -d postgres openbao keycloak
+# The project name is pinned so volumes stay credroster_<name> wherever this file lives.
+name: credroster
+
+services:
+  # ============================================================================
+  # 1. Primary Relational Database (PostgreSQL for credroster Metadata)
+  # ============================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: credroster-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-credroster}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-credroster}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ============================================================================
+  # 2. Secret Storage Engine 1: OpenBao (HashiCorp Vault API-compatible KV v2)
+  # ============================================================================
+  openbao:
+    image: openbao/openbao:latest
+    container_name: credroster-openbao
+    restart: unless-stopped
+    # Persistent, not dev mode: data lives in the openbao-data volume. docs/dev/openbao/start.sh initialises it on first
+    # start (KV v2 at secret/, root token id ${OPENBAO_DEV_ROOT_TOKEN:-root}) and unseals it on every start.
+    # To start over: docker compose -f docs/dev/docker-compose.deps.yaml down openbao && docker volume rm credroster_openbao-data
+    entrypoint: ["/bin/sh", "/openbao/dev/start.sh"]
+    environment:
+      OPENBAO_DEV_ROOT_TOKEN: ${OPENBAO_DEV_ROOT_TOKEN:-root}
+    ports:
+      - "8200:8200"
+    volumes:
+      - openbao-data:/openbao/file
+      - ./openbao:/openbao/dev:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8200/v1/sys/health | grep -q '\"sealed\":false'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # ============================================================================
+  # 3. Identity Provider (Keycloak for OIDC/SSO Realms)
+  # ============================================================================
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: credroster-keycloak
+    restart: unless-stopped
+    command: start-dev --http-port=8180
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_PORT: 8180
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8180"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8180; echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n' >&3; grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  postgres-data:
+  openbao-data:
+  keycloak-data:

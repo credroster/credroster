@@ -1,0 +1,250 @@
+plugins {
+    id("io.micronaut.application") version "5.1.0"
+    id("com.gradleup.shadow") version "9.6.1"
+    id("org.asciidoctor.jvm.convert") version "4.0.5"
+    id("io.micronaut.aot") version "5.1.0"
+    id("checkstyle")
+}
+
+// The version the app shows. Release images pass -PcredrosterVersion (the tag without its "v"); other builds say dev.
+version = providers.gradleProperty("credrosterVersion").getOrElse("dev")
+group = "dev.credroster"
+
+apply from: "gradle/asciidoc.gradle"
+
+// Code style: config/checkstyle/checkstyle.xml, described in docs/develop/code-style.md. ./gradlew check runs it.
+checkstyle {
+    toolVersion = "10.21.4"
+    maxWarnings = 0
+}
+
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+
+    // openapi
+    annotationProcessor("io.micronaut.openapi:micronaut-openapi")
+    compileOnly("io.micronaut.openapi:micronaut-openapi-annotations")
+
+    // management
+    implementation("io.micronaut:micronaut-management")
+    developmentOnly("io.micronaut.controlpanel:micronaut-control-panel-management")
+    developmentOnly("io.micronaut.controlpanel:micronaut-control-panel-ui")
+    runtimeOnly("io.micronaut.micrometer:micronaut-micrometer-core")
+
+    annotationProcessor("io.micronaut.data:micronaut-data-processor")
+    annotationProcessor("io.micronaut:micronaut-http-validation")
+
+
+    annotationProcessor("io.micronaut.security:micronaut-security-processor")
+    annotationProcessor("io.micronaut.serde:micronaut-serde-processor")
+    annotationProcessor("io.micronaut.validation:micronaut-validation-processor")
+    implementation("io.micronaut:micronaut-http-client")
+
+    implementation("io.micronaut.cache:micronaut-cache-caffeine")
+    implementation("io.micronaut.data:micronaut-data-jdbc")
+    implementation("io.micronaut.flyway:micronaut-flyway")
+    runtimeOnly("org.flywaydb:flyway-database-postgresql")
+    // Notification email over SMTP, with settings per organization (versions from the Micronaut platform).
+    implementation("jakarta.mail:jakarta.mail-api")
+    implementation("org.eclipse.angus:angus-mail")
+    implementation("io.micronaut.email:micronaut-email-template")
+    implementation("io.micronaut.micrometer:micronaut-micrometer-core")
+    implementation("io.micronaut.micrometer:micronaut-micrometer-registry-prometheus")
+    implementation("io.micronaut.reactor:micronaut-reactor")
+    implementation("io.micronaut.security:micronaut-security-jwt")
+    // Secret store backends.
+    implementation(platform("software.amazon.awssdk:bom:2.59.15"))
+    implementation("software.amazon.awssdk:secretsmanager")
+    implementation("software.amazon.awssdk:sts") // web identity (EKS) and assume-role credentials
+    implementation("io.micronaut.security:micronaut-security-oauth2")
+    // Browser sessions are server-side (authentication: session), kept in Postgres by JdbcSessionStore.
+    implementation("io.micronaut.security:micronaut-security-session")
+    implementation("io.micronaut.session:micronaut-session")
+    implementation("io.micronaut.serde:micronaut-serde-jackson")
+    implementation("io.micronaut.sql:micronaut-jdbc-hikari")
+    implementation("io.micronaut.validation:micronaut-validation")
+    implementation("jakarta.validation:jakarta.validation-api")
+    runtimeOnly("ch.qos.logback:logback-classic")
+    runtimeOnly("org.postgresql:postgresql")
+    runtimeOnly("org.yaml:snakeyaml")
+    testImplementation("org.apache.commons:commons-compress:1.28.0")
+    testImplementation("org.testcontainers:testcontainers")
+    testImplementation("com.icegreen:greenmail:2.1.16") // an in-process SMTP server
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+    aotPlugins platform("io.micronaut.platform:micronaut-platform:5.2.8")
+    aotPlugins("io.micronaut.security:micronaut-security-aot")
+}
+
+
+application {
+    mainClass = "dev.credroster.Application"
+}
+
+java {
+    sourceCompatibility = JavaVersion.toVersion("25")
+    targetCompatibility = JavaVersion.toVersion("25")
+}
+
+
+graalvmNative.toolchainDetection = false
+graalvmNative {
+    binaries {
+        all {
+            buildArgs.add("-H:+SharedArenaSupport")
+        }
+    }
+}
+
+
+micronaut {
+    runtime("netty")
+    testRuntime("junit5")
+    processing {
+        incremental(true)
+        annotations("dev.credroster.*")
+    }
+    aot {
+        // Please review carefully the optimizations enabled below
+        // Check https://micronaut-projects.github.io/micronaut-aot/latest/guide/ for more details
+        convertYamlToJava = false
+        precomputeOperations = false
+        cacheEnvironment = false
+        optimizeClassLoading = true
+        deduceEnvironment = false
+        optimizeNetty = true
+        // false: logback.xml picks its format from CREDROSTER_LOG_FORMAT when the app starts.
+        replaceLogbackXml = false
+        configurationProperties.put("micronaut.security.jwks.enabled", "false")
+        configurationProperties.put("micronaut.security.openid-configuration.enabled", "false")
+    }
+
+}
+
+tasks.named("dockerfile") {
+
+    baseImage = "eclipse-temurin:25-jre"
+}
+
+// `./gradlew run` is for local development, so it uses the dev profile (application-dev.yml) unless
+// MICRONAUT_ENVIRONMENTS names another one (for example `prod`, to run with the production settings). Only this task:
+// the tests, the jar and the image never get the dev profile from here.
+tasks.named("run", JavaExec) {
+    def environments = providers.environmentVariable("MICRONAUT_ENVIRONMENTS").getOrElse("")
+    if (environments.isBlank()) {
+        environment("MICRONAUT_ENVIRONMENTS", "dev")
+    }
+    // Colored logs in a terminal, unless CREDROSTER_LOG_FORMAT asks for another format (logback.xml).
+    if (providers.environmentVariable("CREDROSTER_LOG_FORMAT").getOrElse("").isBlank()) {
+        environment("CREDROSTER_LOG_FORMAT", "color")
+    }
+}
+
+// Netty loads its native transport through System.loadLibrary, which Java 24 and later warn about unless native access
+// is enabled. The manifest entry covers `java -jar` (the image); run and the tests pass the flag.
+tasks.named("shadowJar") {
+    manifest {
+        attributes("Enable-Native-Access": "ALL-UNNAMED")
+    }
+}
+tasks.withType(JavaExec).configureEach {
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+}
+tasks.withType(Test).configureEach {
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+}
+
+
+// https://docs.gradle.org/current/userguide/upgrading_major_version_9.html#test_task_fails_when_no_tests_are_discovered
+tasks.withType(AbstractTestTask).configureEach {
+    failOnNoDiscoveredTests = false
+}
+
+// ---- Web app, in ../web (React + Mantine, built with pnpm and shipped inside the jar) ----
+// Pass -PskipFrontend to build the Java side only (for example when Node is not installed).
+def frontendDir = layout.projectDirectory.dir("../web")
+def buildFrontend = !project.hasProperty("skipFrontend")
+
+// A long-lived Gradle daemon looks executables up on the PATH it started with, not the PATH of the current build, so
+// resolve to an absolute path from the build's own PATH. If pnpm is not on it, fall back to running it through mise.
+def resolveOnPath = { String name ->
+    def path = providers.environmentVariable("PATH").getOrElse("")
+    path.split(File.pathSeparator).collect { new File(it, name) }.find { it.isFile() && it.canExecute() }
+}
+def pnpmCommand = { String... args ->
+    def pnpm = resolveOnPath("pnpm")
+    if (pnpm != null) {
+        return [pnpm.absolutePath] + args.toList()
+    }
+    def mise = resolveOnPath("mise") ?: new File(System.getProperty("user.home"), ".local/bin/mise")
+    if (mise.canExecute()) {
+        return [mise.absolutePath, "exec", "--", "pnpm"] + args.toList()
+    }
+    throw new GradleException("pnpm was not found. Install Node and pnpm (versions are in mise.toml), " +
+            "or build the Java side only with -PskipFrontend.")
+}
+
+def frontendInstall = tasks.register("frontendInstall", Exec) {
+    onlyIf { buildFrontend }
+    workingDir = frontendDir.asFile
+    doFirst { commandLine pnpmCommand("install", "--frozen-lockfile") }
+    inputs.files(frontendDir.file("package.json"), frontendDir.file("pnpm-lock.yaml"))
+    outputs.dir(frontendDir.dir("node_modules"))
+}
+
+def frontendTest = tasks.register("frontendTest", Exec) {
+    onlyIf { buildFrontend }
+    dependsOn frontendInstall
+    workingDir = frontendDir.asFile
+    doFirst { commandLine pnpmCommand("test") }
+    inputs.dir(frontendDir.dir("src"))
+    inputs.files(frontendDir.file("package.json"), frontendDir.file("vite.config.ts"), frontendDir.file("tsconfig.json"))
+    outputs.upToDateWhen { true }
+}
+
+def frontendBuild = tasks.register("frontendBuild", Exec) {
+    onlyIf { buildFrontend }
+    dependsOn frontendInstall
+    workingDir = frontendDir.asFile
+    doFirst { commandLine pnpmCommand("build") }
+    inputs.dir(frontendDir.dir("src"))
+    inputs.files(frontendDir.file("index.html"), frontendDir.file("package.json"), frontendDir.file("vite.config.ts"),
+            frontendDir.file("tsconfig.json"), frontendDir.file("postcss.config.cjs"))
+    outputs.dir(frontendDir.dir("dist"))
+}
+
+// Writes the version into the jar, where CredrosterVersion reads it.
+def versionResource = tasks.register("versionResource") {
+    def out = layout.buildDirectory.dir("generated/version")
+    def value = project.version.toString()
+    inputs.property("version", value)
+    outputs.dir(out)
+    doLast {
+        def file = out.get().file("credroster-version.properties").asFile
+        file.parentFile.mkdirs()
+        file.text = "version=${value}\n"
+    }
+}
+
+tasks.named("processResources") {
+    dependsOn frontendBuild
+    from(frontendDir.dir("dist")) { into "static" }
+    from(versionResource)
+}
+
+tasks.named("check") {
+    dependsOn frontendTest
+}
+
+// Lets "./gradlew test --tests '*DevServer' -Ddevserver=20" (and ShowcaseServer with -Dshowcase) pass the flag to
+// the test JVM.
+tasks.withType(Test).configureEach {
+    systemProperty "devserver", System.getProperty("devserver") ?: ""
+    systemProperty "showcase", System.getProperty("showcase") ?: ""
+}

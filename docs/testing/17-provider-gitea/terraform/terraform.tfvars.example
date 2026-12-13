@@ -1,0 +1,2 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is not committed)
+base_url = "http://localhost:3000"

@@ -1,0 +1,4 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is not committed)
+# github_token is better passed as TF_VAR_github_token in the environment.
+owner         = "your-github-login"
+credroster_url = "https://credroster-test.example.com"

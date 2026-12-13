@@ -1,0 +1,4 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is not committed)
+region = "eu-west-1"
+name   = "credroster-test"
+prefix = "credroster-test/"

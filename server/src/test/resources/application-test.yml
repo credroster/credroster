@@ -1,0 +1,42 @@
+datasources:
+  default:
+    url: jdbc:tc:postgresql:14:///postgres?currentSchema=credroster
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    # Testcontainers' own database; these stand in for the production placeholders. Not real.
+    username: test
+    password: test
+micronaut:
+  server:
+    port: -1
+  security:
+    oauth2:
+      clients:
+        # application.yml declares the sign-in client; tests run without one (they sign in with X-Test-User). The values
+        # stand in for its OAUTH_* placeholders, which are resolved even for a disabled client. Not real.
+        oidc:
+          enabled: false
+          client-id: test-client
+          client-secret: test-only-not-a-secret
+          openid:
+            issuer: https://id.example.com/realms/test
+    endpoints:
+      # Tests configure no OIDC client, so the oauth2 OpenID logout route (which owns /oauth/logout in real
+      # deployments) is absent and nothing answers GET /oauth/logout. Point the generic LogoutController at that path
+      # and allow GET so the logout route still redirects (see LogoutRouteTest). There is no collision here precisely
+      # because the oauth2 route is absent. application.yml must NOT set this path (the oauth2 route is present there);
+      # see its comment.
+      logout:
+        path: /oauth/logout
+        get-allowed: true
+credroster:
+  default-org:
+    # Tests sign in as many made-up people (X-Test-User); OpenSignupTest checks the closed default.
+    open-signup: true
+  jobs:
+    enabled: false
+  sources:
+    allow-private-hosts: true
+  secret-store:
+    # Tests set no CREDROSTER_SECRET_STORE_PLATFORM_TYPE, so the platform store resolves to this in-memory store.
+    memory:
+      enabled: true

@@ -1,0 +1,12 @@
+# A HashiCorp Vault in dev mode (in memory, one root token, KV v2 already at secret/), on port 8201 so it does not clash
+# with Credroster's own OpenBao on 8200. Everything is lost when it stops.
+services:
+  vault:
+    image: hashicorp/vault:1.18
+    container_name: credroster-test-vault
+    cap_add: [IPC_LOCK]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: root
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    ports:
+      - "8201:8200"

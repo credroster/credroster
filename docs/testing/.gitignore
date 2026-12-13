@@ -1,0 +1,7 @@
+# Terraform: state holds the secrets it created (keys, tokens), so it is never committed. Lock files are.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

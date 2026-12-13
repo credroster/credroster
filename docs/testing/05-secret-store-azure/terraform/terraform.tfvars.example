@@ -1,0 +1,4 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is not committed)
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "westeurope"
+allow_purge     = true

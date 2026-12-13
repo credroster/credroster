@@ -1,0 +1,45 @@
+[tools]
+java = "temurin-25"
+node = "26"
+pnpm = "12.21.0"
+
+[env]
+# Local secrets and overrides, not committed: copy .env.example to .env.local, or let `mise run keycloak-setup` write
+# it. Every command run through mise (gradlew, pnpm, tasks) gets these variables.
+_.file = ".env.local"
+# The local Postgres from docs/dev/docker-compose.deps.yaml; override to point the tasks elsewhere.
+CREDROSTER_DB_CONTAINER = "credroster-postgres"
+CREDROSTER_DB_NAME = "postgres"
+CREDROSTER_DB_SCHEMA = "credroster"
+
+[tasks.db-reset]
+description = "Drop Credroster's schema in the local Postgres; Flyway recreates it on the next start"
+confirm = "Delete all of Credroster's data in the local Postgres?"
+run = '''
+docker exec "$CREDROSTER_DB_CONTAINER" psql -U postgres -d "$CREDROSTER_DB_NAME" -v ON_ERROR_STOP=1 \
+  -c "DROP SCHEMA IF EXISTS \"$CREDROSTER_DB_SCHEMA\" CASCADE"
+echo "Schema $CREDROSTER_DB_SCHEMA dropped. Restart Credroster to recreate it."
+'''
+
+[tasks.docs-check]
+description = "Check that relative links and anchors resolve, and the Markdown style (.markdownlint-cli2.jsonc)"
+run = """
+python3 docs/dev/check-doc-links.py
+npx -y markdownlint-cli2@0.18.1 "**/*.md" "#**/node_modules/**"
+"""
+
+[tasks.keycloak-setup]
+description = "Create or complete a Keycloak realm for Credroster and write the client secret to .env.local"
+run = "python3 docs/dev/keycloak/setup.py"
+
+[tasks.lint]
+description = "Check code style: Checkstyle for Java, oxlint and Prettier for the web app (docs/develop/code-style.md)"
+run = """
+(cd server && ./gradlew checkstyleMain checkstyleTest -PskipFrontend --quiet)
+(cd web && pnpm lint && pnpm format:check)
+"""
+
+[tasks.format]
+description = "Format the web app with Prettier (Java has no formatter: follow docs/develop/code-style.md)"
+dir = "web"
+run = "pnpm format"

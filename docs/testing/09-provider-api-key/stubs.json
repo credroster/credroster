@@ -1,0 +1,51 @@
+{
+  "mappings": [
+    {
+      "name": "probe: a good key",
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/v1/me", "headers": { "Authorization": { "matches": "Bearer good-.*" } } },
+      "response": { "status": 200, "headers": { "Content-Type": "application/json" }, "jsonBody": { "id": "acct-1", "name": "Test account" } }
+    },
+    {
+      "name": "probe: a key that is refused with 403",
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/v1/me", "headers": { "Authorization": { "matches": "Bearer forbidden-.*" } } },
+      "response": { "status": 403, "jsonBody": { "error": "forbidden" } }
+    },
+    {
+      "name": "probe: the service is failing (an unknown answer, so the credential stays pending)",
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/v1/me", "headers": { "Authorization": { "matches": "Bearer flaky-.*" } } },
+      "response": { "status": 503, "jsonBody": { "error": "try later" } }
+    },
+    {
+      "name": "probe: a redirect to another address (Credroster must not follow it)",
+      "priority": 1,
+      "request": { "method": "GET", "urlPath": "/v1/me", "headers": { "Authorization": { "matches": "Bearer redirect-.*" } } },
+      "response": { "status": 302, "headers": { "Location": "http://localhost:8089/redirect-target" } }
+    },
+    {
+      "name": "the redirect target: something that must never be asked for",
+      "request": { "method": "ANY", "urlPath": "/redirect-target" },
+      "response": { "status": 200, "body": "you followed a redirect" }
+    },
+    {
+      "name": "probe: every other key is refused",
+      "priority": 10,
+      "request": { "method": "GET", "urlPath": "/v1/me" },
+      "response": { "status": 401, "jsonBody": { "error": "invalid key" } }
+    },
+    {
+      "name": "revoke: a good key revokes itself",
+      "priority": 1,
+      "request": { "method": "DELETE", "urlPath": "/v1/keys/self", "headers": { "Authorization": { "matches": "Bearer good-.*" } } },
+      "response": { "status": 204 }
+    },
+    {
+      "name": "revoke: anything else is refused",
+      "priority": 10,
+      "request": { "method": "DELETE", "urlPath": "/v1/keys/self" },
+      "response": { "status": 401 }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+<configuration>
+    <!-- The log format, from CREDROSTER_LOG_FORMAT: text (the default), json (one JSON object a line, for a log
+         collector), or color (text with ANSI colors, which ./gradlew run uses). Each is a file next to this one that
+         defines the STDOUT appender. -->
+    <include resource="logback-${CREDROSTER_LOG_FORMAT:-text}.xml"/>
+
+    <!-- Set to debug to log the incoming OIDC audiences and claims and why each trust policy did or did not match:
+         <logger name="dev.credroster.workload" level="debug"/> -->
+
+    <root level="info">
+        <appender-ref ref="STDOUT"/>
+    </root>
+</configuration>

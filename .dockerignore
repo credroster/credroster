@@ -1,0 +1,10 @@
+.git
+.gradle
+.idea
+**/build
+**/node_modules
+web/dist
+.env.local
+.env.*.local
+docs
+testing

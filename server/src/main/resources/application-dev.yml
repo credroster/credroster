@@ -1,0 +1,48 @@
+endpoints:
+  all:
+    enabled: true
+    sensitive: false
+  health:
+    details-visible: ANONYMOUS
+  loggers:
+    write-sensitive: false
+micronaut:
+  control-panel:
+    enabled: true
+    security:
+      access: isAnonymous()
+  security:
+    # Server-side sessions, as in production (application.yml), so sign-in, expiry and logout behave the same in both.
+    authentication: session
+    intercept-url-map:
+      - pattern: /assets/**
+        access: isAnonymous()
+      - pattern: /control-panel
+        access: isAnonymous()
+      - pattern: /redoc
+        access: isAnonymous()
+      - pattern: /redoc/**
+        access: isAnonymous()
+      - pattern: /swagger-ui
+        access: isAnonymous()
+      - pattern: /swagger-ui/**
+        access: isAnonymous()
+      - pattern: /swagger/**
+        access: isAnonymous()
+      - pattern: /control-panel/**
+        access: isAnonymous()
+      - pattern: /micronaut-control-panel/css/*.css
+        access: isAnonymous()
+      - pattern: /micronaut-control-panel/js/*.js
+        access: isAnonymous()
+datasources:
+  default:
+    # The local Postgres from docs/dev/docker-compose.deps.yaml. Development only.
+    username: ${DATASOURCES_DEFAULT_USERNAME:postgres}
+    password: ${DATASOURCES_DEFAULT_PASSWORD:postgres}
+credroster:
+  default-org:
+    # Local development: anyone the local Keycloak lets in joins.
+    open-signup: true
+  sources:
+    allow-private-hosts: true

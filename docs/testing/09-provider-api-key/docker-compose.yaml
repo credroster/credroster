@@ -1,0 +1,11 @@
+# WireMock, the stand-in HTTP service for the API key scenarios, on port 8089. Stubs are loaded with ./load-stubs.sh
+# and kept in memory: they are lost when it stops.
+name: credroster-test-wiremock
+
+services:
+  wiremock:
+    image: wiremock/wiremock:latest
+    container_name: credroster-wiremock
+    command: ["--port", "8080", "--verbose"]
+    ports:
+      - "8089:8080"

@@ -1,0 +1,223 @@
+micronaut:
+  http:
+    client:
+      # Never follow a redirect: URLs are checked against the private-address guard before a request, and a redirect
+      # from an allowed host could otherwise lead to an internal one, or carry a token to another host.
+      follow-redirects: false
+  openapi:
+    enabled: true
+  codec:
+    json:
+      # SCIM clients (identity providers) send and expect application/scim+json, which is JSON.
+      additional-types:
+        - application/scim+json
+  serde:
+    serialization:
+      # Empty lists and nulls are sent, so API clients can rely on every field being present.
+      inclusion: ALWAYS
+  server:
+    port: 9091
+  application:
+    name: credroster
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+        descriptions: true
+        step: PT1M
+    enabled: true
+  endpoints:
+    # Management endpoints (micronaut-management ships in the production jar). Configure sensitivity on purpose rather
+    # than inheriting Micronaut's uneven defaults. `all.sensitive: true` keeps env, beans, loggers, routes and the like
+    # sensitive: Micronaut locks sensitive endpoints, so they answer 401 to anonymous and 403 to authenticated callers
+    # (nothing reads them over HTTP without a deliberate rule). health is the one exception — liveness and readiness
+    # probes read it without signing in, but with component details hidden from anonymous callers. The micronaut
+    # -micrometer /metrics and /prometheus endpoints ship NON-sensitive and ignore this `sensitive` flag, so they are
+    # closed with intercept-url-map rules (require authentication) in the security block below instead. The dev profile
+    # relaxes all of this (application-dev.yml) and must never be selected in production (MICRONAUT_ENVIRONMENTS).
+    all:
+      sensitive: true
+    health:
+      enabled: true
+      sensitive: false
+      details-visible: AUTHENTICATED
+  security:
+    # Browser sessions live on the server, in Postgres (JdbcSessionStore, table browser_session). The browser holds
+    # only a random id in the SESSION cookie, so logout and deactivation end a session at once. Lifetimes are under
+    # credroster.session.
+    authentication: session
+    oauth2:
+      openid:
+        additional-claims:
+          # Keep the provider's ID token in the (server-side) session, so logout can send it as id_token_hint and the
+          # provider ends its own session without asking. It never reaches the browser.
+          jwt: true
+      clients:
+        # The sign-in client, for any OpenID Connect provider. Its name makes the routes /oauth/login/oidc and
+        # /oauth/callback/oidc (the redirect URI to register). No defaults: a deployment sets all three, and local
+        # development has them in .env.local (mise run keycloak-setup writes them). A missing one stops the start.
+        oidc:
+          client-id: ${OAUTH_CLIENT_ID}
+          client-secret: ${OAUTH_CLIENT_SECRET}
+          openid:
+            issuer: ${OAUTH_ISSUER}
+    endpoints:
+      # OIDC logout is a two-hop flow (web/src/app/OrgLayout.tsx links to GET /oauth/logout):
+      #   1. GET /oauth/logout  — the oauth2 OpenID logout route (micronaut.security.oauth2.openid.logout-uri, default
+      #      /oauth/logout, active with an OIDC client; see EndSessionEndpointResolverReplacement) redirects to the
+      #      provider's end-session endpoint with post_logout_redirect_uri = /logout.
+      #   2. GET /logout  — the provider sends the browser back here (end-session redirect-uri default, /logout). The
+      #      generic LogoutController ends the session (EndingSessionLogoutHandler) and redirects home. The provider returns via a
+      #      browser GET, so get-allowed MUST be true or that callback 404s/405s and the cookie is never cleared.
+      # Do NOT set logout.path to /oauth/logout: that moves the generic controller onto the oauth2 route's path, and
+      # since its GET handler is always registered, the two collide at startup ("More than 1 route matched
+      # /oauth/logout"). Keep the generic controller at its default /logout so the paths stay distinct.
+      logout:
+        get-allowed: true
+    redirect:
+      unauthorized:
+        url: /
+      forbidden:
+        url: /
+    intercept-url-map:
+      - pattern: /assets/**
+        access: isAnonymous()
+      # The micrometer metrics endpoints ignore endpoint `sensitive`/`enabled`, so require authentication for them here
+      # at the security-filter level so they are not anonymous telemetry surfaces (per-route request counts and
+      # latencies, JVM/job internals). A credentialed scraper still works; anonymous callers get 401.
+      - pattern: /prometheus
+        access: isAuthenticated()
+      - pattern: /metrics
+        access: isAuthenticated()
+      - pattern: /metrics/**
+        access: isAuthenticated()
+    token:
+      # No JWT is ever a browser session (see `session` below). Bearer JWTs stay off: Micronaut trusts the identity
+      # provider's keys for every JWT, so a bearer reader would accept the provider's own tokens (for any client) as
+      # sessions. The machine and admin APIs read their bearer tokens with their own fetchers and are not affected.
+      # SessionIssuerValidator is a backstop: it refuses any JWT Credroster did not issue, should a reader come back.
+      bearer:
+        enabled: false
+  router:
+    static-resources:
+      assets:
+        paths: classpath:static/assets
+        mapping: /assets/**
+      swagger:
+        paths: classpath:META-INF/swagger
+        mapping: /swagger/**
+      swagger-ui:
+        paths: classpath:META-INF/swagger/views/swagger-ui
+        mapping: /swagger-ui/**
+      redoc:
+        paths: classpath:META-INF/swagger/views/redoc
+        mapping: /redoc/**
+
+datasources:
+  default:
+    # Credroster's tables live in their own schema, so the database can be shared and reset cleanly (mise run db-reset).
+    url: jdbc:postgresql://localhost:5432/postgres?currentSchema=credroster
+    # No defaults: a deployment sets DATASOURCES_DEFAULT_USERNAME and DATASOURCES_DEFAULT_PASSWORD, and Credroster does
+    # not start without them. Local development and tests set their own (application-dev.yml, application-test.yml).
+    username: ${DATASOURCES_DEFAULT_USERNAME}
+    password: ${DATASOURCES_DEFAULT_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    db-type: postgres
+    schema-generate: none
+    dialect: POSTGRES
+
+flyway:
+  datasources:
+    default:
+      enabled: true
+      # Flyway creates the schema if it is missing and keeps its history table there.
+      schemas: credroster
+      default-schema: credroster
+
+credroster:
+  # The organization everyone who signs in joins. name, domain and admin-groups seed it on first start; after that admins edit them on the
+  # Settings page.
+  default-org:
+    code: default
+    name: ${CREDROSTER_ORG_NAME:Credroster}
+    # Only people whose email is on this domain join by signing in. Without a domain, nobody joins that way unless
+    # open-signup is true: then anyone the identity provider lets in does. Admins can always add people (Users), SCIM
+    # can provision them, and bootstrap admins and admin-group members always get in.
+    domain: ${CREDROSTER_ORG_DOMAIN:}
+    open-signup: ${CREDROSTER_OPEN_SIGNUP:false}
+    # Identity provider groups or roles (comma separated) that make someone an admin. Read from the token's groups,
+    # roles and realm_access.roles claims.
+    admin-groups: ${CREDROSTER_ADMIN_GROUPS:credroster-admins}
+    # Bootstrap admins: comma-separated emails that are always admins, whatever the Settings page says. No default:
+    # an admin address baked into the config would make whoever controls that email at the identity provider an admin.
+    admins: ${CREDROSTER_ADMINS:}
+  # The address people use, e.g. https://credroster.example.com. Only its scheme is used (to mark cookies Secure
+  # behind a TLS-terminating proxy). Empty means the request's own scheme.
+  public-url: ${CREDROSTER_PUBLIC_URL:}
+  # Where the app's "Source" link points. AGPL-3.0 section 13: if you run a modified Credroster for others, point this at
+  # your modified source.
+  source-url: ${CREDROSTER_SOURCE_URL:`https://github.com/credroster/credroster`}
+  session:
+    # How long a sign-in lasts at most, in seconds (8 hours), however active the person is. After it the person is
+    # sent back to the identity provider; while the provider's own session is alive that is seamless.
+    seconds: ${CREDROSTER_SESSION_SECONDS:28800}
+    # How long a sign-in lasts without a request, in seconds (1 hour).
+    idle-seconds: ${CREDROSTER_SESSION_IDLE_SECONDS:3600}
+    # How often ended sessions are deleted from the table.
+    purge-interval: PT1H
+  # The identity provider login the public sign-in uses.
+  oidc-login-path: /oauth/login/oidc
+  # The versioned admin API (/api/v1/admin), authenticated with an admin API key, that automation (Terraform, CI) uses.
+  cli:
+    # How long a CLI session from `credroster login` (signing in with the browser) lasts. Capped by each organization's
+    # exchange token maximum. The person signs in again after it ends.
+    session-lifetime: ${CREDROSTER_CLI_SESSION_LIFETIME:12h}
+  admin-api:
+    # Requests allowed per key each minute before further calls get 429. 0 or less turns the limit off. In-memory and
+    # per instance, so it caps bursts from one key, not a coordinated limit across instances.
+    rate-limit-per-minute: ${CREDROSTER_ADMIN_API_RATE_LIMIT_PER_MINUTE:300}
+  auth:
+    # Require the OIDC email_verified claim to be true before an email is trusted for organization admission or admin.
+    # On by default: an identity provider that lets a user assert an unverified or self-chosen email must not be able
+    # to have it trusted. Set to false only for a provider that cannot send the claim and whose email is known to be
+    # verified and immutable (see docs/guide/setup/keycloak.md).
+    require-verified-email: ${CREDROSTER_REQUIRE_VERIFIED_EMAIL:true}
+  jobs:
+    enabled: true
+    poll-interval: 2s
+  validation:
+    # How often active and degraded credentials are checked again.
+    interval: PT6H
+    # How soon a credential that could not be checked yet (source unreachable) is tried again, after the quick
+    # retries at 30 seconds, 1 and 2 minutes.
+    pending-retry: PT15M
+  notifications:
+    # How often expiring credentials, exchange tokens and admin API keys are announced (at 14 and 3 days) and admin
+    # notices that no longer need attention are resolved.
+    sweep-interval: P1D
+  audit:
+    # Audit streams send entries older than this, so slow transactions commit before a stream passes their time.
+    forward-settle: PT30S
+    # How often each stream checks for new entries, how many it sends per request, and how long one run keeps sending.
+    forward-interval: PT10S
+    forward-batch: 500
+    forward-budget: PT30S
+    # How often entries past an organization's retention are deleted.
+    purge-interval: P1D
+  access-reviews:
+    # How often owners with unanswered items are reminded (7 days and 1 day before a review's deadline, once each).
+    remind-interval: PT6H
+  sources:
+    # Addresses organizations supply (sources, issuers, stores, SMTP, audit streams) may not be private or local, and
+    # never link-local or a cloud metadata service (OutboundAddressPolicy). To reach your own GitLab, Vault or SMTP
+    # relay on a private network, list its host names or CIDRs here (comma separated); plain http and unencrypted SMTP
+    # or syslog are then allowed to those host names too.
+    allowed-private-hosts: ${CREDROSTER_ALLOWED_PRIVATE_HOSTS:}
+    # Development and tests only: every private address, and plain http everywhere. Link-local and metadata stay
+    # refused.
+    allow-private-hosts: false
+  # Credroster's own (platform) secret store — where it keeps the value-fingerprint key, store secrets, and the
+  # credential values of organizations that use "Credroster's own store". It is configured entirely from the environment
+  # (CREDROSTER_SECRET_STORE_PLATFORM_TYPE and the backend's CREDROSTER_SECRET_STORE_* fields), with no application.yml
+  # default: a deployment must choose one. Local development sets these in .env.local the same way (see .env.example).
+  # See docs/guide/setup/secret-stores.md and docs/guide/setup/deployment.md.

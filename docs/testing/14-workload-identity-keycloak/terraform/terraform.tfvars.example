@@ -1,0 +1,6 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is not committed)
+keycloak_url   = "http://localhost:8180"
+admin_user     = "admin"
+admin_password = "admin"
+realm          = "credroster"
+audience       = "http://localhost:9091"

@@ -1,0 +1,43 @@
+name: ci
+
+# Code style (docs/develop/code-style.md), the Java tests (against a real Postgres with Testcontainers), and the web
+# app's tests and type check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The wrapper jar must be one Gradle published (gradle-wrapper.properties pins the distribution's SHA-256).
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      # Restores Gradle's dependencies and wrapper from the Actions cache, so a run does not download every plugin and
+      # library from Maven Central, which rate-limits shared runners (429 Too Many Requests). Only main writes the
+      # cache; pull requests read it. "basic" is the open-source provider (the default "enhanced" one is proprietary).
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          add-job-summary: never
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm install -g pnpm@12.21.0   # the version in web/package.json's packageManager
+      - name: Web app type check, lint and format
+        working-directory: web
+        run: pnpm install --frozen-lockfile && pnpm typecheck && pnpm lint && pnpm format:check
+      - name: Java style (Checkstyle)
+        working-directory: server
+        run: ./gradlew checkstyleMain checkstyleTest -PskipFrontend --no-daemon
+      - name: Tests (Java and web app)
+        working-directory: server
+        run: ./gradlew test --no-daemon

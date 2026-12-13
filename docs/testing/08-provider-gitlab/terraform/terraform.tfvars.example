@@ -1,0 +1,3 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is not committed)
+# gitlab_token is better passed as TF_VAR_gitlab_token in the environment.
+base_url = "https://gitlab.com/api/v4/"
