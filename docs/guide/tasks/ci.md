@@ -54,7 +54,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: credroster/credroster-action@v1      # pin a commit SHA in production
+      - uses: credroster/credroster-action@v0      # pin a commit SHA in production
         with:
           url: https://credroster.example.com
           identity: 0f3b6c1e-...
@@ -64,7 +64,7 @@ jobs:
       - run: ./deploy.sh                          # sees DEPLOY_KEY and NPM_TOKEN
 ```
 
-- **Forgejo and Gitea:** `uses: https://github.com/credroster/credroster-action@v1`. Forgejo also needs
+- **Forgejo and Gitea:** `uses: https://github.com/credroster/credroster-action@v0`. Forgejo also needs
   `enable-openid-connect: true` on the workflow or the job. Gitea's Actions OIDC is not in a Gitea release yet
   ([workload identity](workload-identity.md#forgejo-actions)); the same action works once it is.
 - **Pull requests from forks** get no token on any of the three. The step fails with
@@ -72,8 +72,10 @@ jobs:
 - **`export: output`** sets the step output `credentials` (a JSON object) instead of environment variables:
   `fromJSON(steps.credroster.outputs.credentials).NPM_TOKEN`. Outputs travel further (to other jobs, a reusable
   workflow's caller), so prefer the default, `env`.
-- **Versions:** `v1` of the action calls Credroster's API v1 (`/api/v1/credentials`); a new API version would come in a
-  new major version of the action, so `@v1` keeps working. Pin a commit SHA in production.
+- **Versions:** the action is at 0.x and calls Credroster's API v1 (`/api/v1/credentials`). `@v0` follows the newest 0.x
+  release; a minor release may still change inputs, so read the
+  [release notes](https://github.com/credroster/credroster-action/releases) before moving up. From 1.0 on, a new API
+  version would come in a new major version of the action, so `@v1` would keep working. Pin a commit SHA in production.
 - **Runners:** it is a `node24` action. Gitea needs a runner that allows `node24` actions (gitea/runner from August
   2025); check that a Forgejo runner does too.
 
