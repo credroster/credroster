@@ -16,8 +16,8 @@ Buildkite plugin and the GitLab template install a release of the
 [`credroster` CLI](cli.md#in-ci-and-pods-with-the-workloads-own-token), checking its SHA-256, and run it.
 
 Status: built and tested against stand-ins (a fake Credroster, runner and agent), not yet on a real GitHub, Forgejo or
-Gitea runner, Buildkite agent or GitLab runner. The action and plugin are not published to their own repositories yet;
-see the [roadmap](../../roadmap.md).
+Gitea runner, Buildkite agent or GitLab runner. The action (`v0.1.0`) and the plugin (`v1.0.0`) are released from their
+own repositories; see the [roadmap](../../roadmap.md).
 
 ## Before you start
 
