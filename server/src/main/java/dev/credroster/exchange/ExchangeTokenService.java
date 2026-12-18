@@ -78,6 +78,9 @@ public class ExchangeTokenService {
     public Created create(Principal principal, UUID subjectId, String application, Set<UUID> specIds,
                           Instant expiry) {
         OrganizationUser subject = access.subject(principal, subjectId);
+        if (subject.isTeam()) {
+            throw CredrosterException.invalid("a team has no exchange tokens: give the application an identity instead");
+        }
         if (!subject.isActive()) {
             throw CredrosterException.forbidden("user is deactivated");
         }

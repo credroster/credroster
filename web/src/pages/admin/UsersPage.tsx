@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -6,6 +7,7 @@ import {
   Code,
   Group,
   List,
+  Menu,
   Modal,
   Stack,
   Table,
@@ -15,10 +17,11 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
-import { IconPlus } from '@tabler/icons-react';
+import { IconDotsVertical, IconLogout, IconPlus, IconShield } from '@tabler/icons-react';
 import { useState } from 'react';
 import {
   useAddPerson,
+  useEndSessions,
   useOffboard,
   useOffboardings,
   useSetUserAdmin,
@@ -27,6 +30,7 @@ import {
   useUsers,
 } from '../../api/hooks';
 import type { OffboardingReport } from '../../api/types';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { Dependents } from '../../components/Dependents';
 import type { User } from '../../api/types';
 import { FormError } from '../../components/FormError';
@@ -120,6 +124,8 @@ function UserRow({ user }: { user: User }) {
   const [showImpact, setShowImpact] = useState(false);
   const [offboarding, setOffboarding] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const endSessions = useEndSessions();
   // People are offboarded: everything revoked, with a report.
   const offboardable = user.active;
   const fail = (title: string) => (error: Error) => notifications.show({ color: 'red', title, message: error.message });
@@ -144,18 +150,29 @@ function UserRow({ user }: { user: User }) {
           >
             Impact
           </Button>
-          {
-            <Button
-              size="compact-sm"
-              variant="default"
-              loading={setAdmin.isPending}
-              onClick={() =>
-                setAdmin.mutate({ id: user.id, admin: !user.admin }, { onError: fail('Could not change role') })
-              }
-            >
-              {user.admin ? 'Remove admin' : 'Make admin'}
-            </Button>
-          }
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" aria-label={`More actions for ${user.name}`}>
+                <IconDotsVertical size={18} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item
+                leftSection={<IconShield size={14} />}
+                disabled={user.you && user.admin}
+                onClick={() =>
+                  setAdmin.mutate({ id: user.id, admin: !user.admin }, { onError: fail('Could not change role') })
+                }
+              >
+                {user.admin ? 'Remove admin' : 'Make admin'}
+              </Menu.Item>
+              {user.active && !user.you && (
+                <Menu.Item leftSection={<IconLogout size={14} />} onClick={() => setEnding(true)}>
+                  End sessions
+                </Menu.Item>
+              )}
+            </Menu.Dropdown>
+          </Menu>
           {offboardable ? (
             <Button
               size="compact-sm"
@@ -219,6 +236,29 @@ function UserRow({ user }: { user: User }) {
         >
           {showReport && <ReportHistory userId={user.id} />}
         </Modal>
+        <ConfirmModal
+          opened={ending}
+          title={`End ${user.name}'s sessions?`}
+          confirmLabel="End sessions"
+          loading={endSessions.isPending}
+          onClose={() => setEnding(false)}
+          onConfirm={() =>
+            endSessions.mutate(user.id, {
+              onSuccess: (ended) => {
+                setEnding(false);
+                notifications.show({
+                  color: 'green',
+                  message: `Ended ${ended.browserSessions} browser and ${ended.cliSessions} CLI sessions.`,
+                });
+              },
+              onError: fail('Could not end their sessions'),
+            })
+          }
+        >
+          They are signed out of the web app and their CLI sessions stop. Nothing else changes: the next time they sign
+          in, Credroster reads their groups and teams from the identity provider again. Use this after removing someone
+          from a group when the identity provider does not use SCIM.
+        </ConfirmModal>
       </Table.Td>
     </Table.Tr>
   );

@@ -1,6 +1,9 @@
 package dev.credroster.web.api;
 
 import dev.credroster.notification.NotificationService;
+import dev.credroster.org.AccessService;
+import dev.credroster.team.TeamService;
+import dev.credroster.web.api.ApiDtos.ContextTeam;
 import dev.credroster.org.OrganizationUser;
 import dev.credroster.org.Principal;
 import dev.credroster.web.CredrosterVersion;
@@ -31,10 +34,14 @@ public class ContextApiController {
     private final NotificationService notifications;
     private final CredrosterVersion version;
     private final String sourceUrl;
+    private final TeamService teams;
+    private final AccessService access;
 
     public ContextApiController(ApiSupport api, NotificationService notifications, CredrosterVersion version,
                                 @Value("${credroster.source-url:`https://github.com/credroster/credroster`}")
-                                String sourceUrl) {
+                                String sourceUrl, TeamService teams, AccessService access) {
+        this.teams = teams;
+        this.access = access;
         this.api = api;
         this.notifications = notifications;
         this.version = version;
@@ -48,8 +55,12 @@ public class ContextApiController {
         boolean acting = !subject.id().equals(principal.user().id());
         return new Context(principal.org().name(), principal.org().code(), principal.user().name(),
                 principal.admin(),
-                acting ? new ActingAs(subject.id().toString(), subject.name()) : null,
+                acting ? new ActingAs(subject.id().toString(), subject.name(), subject.type().name(),
+                        access.canManageValues(principal, subject)) : null,
                 principal.org().contactName(), principal.org().contactEmail(),
-                notifications.openNoticeCount(principal), version.get(), sourceUrl);
+                notifications.openNoticeCount(principal), version.get(), sourceUrl,
+                teams.list(principal).stream().filter(TeamService.View::member)
+                        .map(v -> new ContextTeam(v.team().userId().toString(), v.team().key(), v.owner().name(),
+                                v.teamAdmin())).toList());
     }
 }

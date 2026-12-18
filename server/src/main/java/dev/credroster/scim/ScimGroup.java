@@ -7,7 +7,7 @@ import io.micronaut.data.annotation.MappedEntity;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A group the identity provider sent over SCIM. It is kept for the identity provider and grants nothing. */
+/** A group the identity provider sent over SCIM. It grants nothing, unless it is a team's (see the team package). */
 @MappedEntity("scim_group")
 public record ScimGroup(@Id UUID id, UUID organizationId, @Nullable String externalId, String displayName,
                         Instant createdAt, Instant updatedAt) {

@@ -345,15 +345,18 @@ public class AdminApiController {
     @Get("/users")
     public List<UserDto> users(HttpRequest<?> request, Authentication authentication) {
         Principal admin = admin(request, authentication);
-        return organizations.allUsers(admin.org().id()).stream().filter(u -> u.type() != UserType.SYSTEM)
-                .map(AdminApiController::toDto).toList();
+        // People and identities. Teams have their own page, and system actors are never shown.
+        return organizations.allUsers(admin.org().id()).stream()
+                .filter(u -> u.type() == UserType.PERSON || u.type() == UserType.IDENTITY)
+                .map(u -> toDto(u, admin)).toList();
     }
 
     @Post("/users/person")
     public HttpResponse<UserDto> addPerson(HttpRequest<?> request, Authentication authentication,
                                            @Body AddPersonRequest body) {
-        return HttpResponse.created(toDto(organizations.addPerson(admin(request, authentication), body.email(),
-                body.name(), body.admin())));
+        Principal admin = admin(request, authentication);
+        return HttpResponse.created(toDto(organizations.addPerson(admin, body.email(), body.name(), body.admin()),
+                admin));
     }
 
     @Post("/users/{id}/status")
@@ -364,7 +367,7 @@ public class AdminApiController {
         if (id.equals(admin.user().id()) && status == UserStatus.DEACTIVATED) {
             throw CredrosterException.invalid("you cannot deactivate yourself");
         }
-        return toDto(organizations.setStatus(admin, id, status));
+        return toDto(organizations.setStatus(admin, id, status), admin);
     }
 
     @Post("/users/{id}/admin")
@@ -374,12 +377,13 @@ public class AdminApiController {
         if (id.equals(admin.user().id()) && !body.admin()) {
             throw CredrosterException.invalid("you cannot remove your own admin access");
         }
-        return toDto(organizations.setAdmin(admin, id, body.admin()));
+        return toDto(organizations.setAdmin(admin, id, body.admin()), admin);
     }
 
-    private static UserDto toDto(OrganizationUser u) {
+    /** {@code you} marks the signed-in admin's own row, where the page leaves out actions on yourself. */
+    private static UserDto toDto(OrganizationUser u, Principal admin) {
         return new UserDto(u.id().toString(), u.name(), u.email(), u.type().name(), u.status().name(), u.isActive(),
-                u.isIdentity(), u.admin());
+                u.isIdentity(), u.admin(), u.id().equals(admin.user().id()));
     }
 
     // ---- settings ----

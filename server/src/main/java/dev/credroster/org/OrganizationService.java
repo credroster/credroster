@@ -6,6 +6,7 @@ import dev.credroster.audit.AuditService;
 import dev.credroster.common.CredrosterException;
 import dev.credroster.secretstore.SecretStoreRegistry;
 import dev.credroster.session.JdbcSessionStore;
+import io.micronaut.context.event.ApplicationEventPublisher;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.transaction.annotation.Transactional;
 import jakarta.inject.Singleton;
@@ -27,9 +28,12 @@ public class OrganizationService {
     private final AuditService audit;
     private final JdbcSessionStore browserSessions;
     private final Clock clock;
+    private final ApplicationEventPublisher<UserDeactivated> deactivations;
 
     public OrganizationService(OrganizationRepository organizations, OrganizationUserRepository users,
-                               AuditService audit, JdbcSessionStore browserSessions, Clock clock) {
+                               AuditService audit, JdbcSessionStore browserSessions, Clock clock,
+                               ApplicationEventPublisher<UserDeactivated> deactivations) {
+        this.deactivations = deactivations;
         this.organizations = organizations;
         this.users = users;
         this.audit = audit;
@@ -83,8 +87,8 @@ public class OrganizationService {
     public OrganizationUser setAdmin(Principal admin, UUID userId, boolean makeAdmin) {
         admin.requireAdmin();
         OrganizationUser user = user(admin.org().id(), userId);
-        if (user.isIdentity()) {
-            throw CredrosterException.invalid("identities cannot be admins");
+        if (!user.isPerson()) {
+            throw CredrosterException.invalid("only people can be admins");
         }
         OrganizationUser updated = users.update(user.withAdmin(makeAdmin));
         audit.record(AuditEvent.of(admin.org().id(), AuditAction.USER_ADMIN_CHANGED).actor(admin.user().id())
@@ -209,6 +213,9 @@ public class OrganizationService {
             // Their browser sessions end now, not when they next expire. Every path that deactivates someone (admin
             // pages, the admin API, SCIM, offboarding) comes through here.
             browserSessions.revokeAll(user.email());
+        }
+        if (status == UserStatus.DEACTIVATED && user.isActive()) {
+            deactivations.publishEvent(new UserDeactivated(admin.org().id(), user.id(), admin.user().id()));
         }
         return updated;
     }

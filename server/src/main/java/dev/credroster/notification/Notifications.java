@@ -120,7 +120,7 @@ public class Notifications {
         lines.add("Source: " + source(spec) + ", account " + added.sourceAccount());
         lines.add("Held by: " + String.join(", ", owners.stream()
                 .map(id -> organizations.user(added.organizationId(), id))
-                .map(o -> o.name() + (o.isIdentity() ? " (identity)" : "")).toList()));
+                .map(o -> o.name() + label(o)).toList()));
         lines.add("Each owner's credentials are checked separately, so one person can register a token from someone "
                 + "else's account. If the account is not meant to be shared, revoke the extra credentials and ask "
                 + "for each person's own token.");
@@ -149,7 +149,8 @@ public class Notifications {
         lines.add("Belongs to: " + owner.name());
         lines.add("Expires: " + DAY.format(token.expiry()));
         lines.add("Create a new token and give it to the application before then.");
-        String link = owner.isIdentity() ? "/admin/identities/" + owner.id() : "/tokens";
+        String link = owner.isIdentity() ? "/admin/identities/" + owner.id() : owner.isTeam() ? credentialLink(owner)
+                : "/tokens";
         publishFor(owner, NotificationEvent.EXCHANGE_TOKEN_EXPIRING, false,
                 "The exchange token for " + token.application() + " expires within " + threshold, lines, link,
                 "exchange_token", token.id());
@@ -193,7 +194,7 @@ public class Notifications {
         List<String> lines = new ArrayList<>();
         lines.add("Reported by: " + reportedBy);
         for (LeakService.CredentialMatch match : report.credentials()) {
-            if (!match.owner().isIdentity()) {
+            if (match.owner().isPerson()) {
                 owners.add(match.owner().id());
             }
             lines.add("Credential: " + specName(match.spec()) + ", owned by " + match.owner().name() + ", state "
@@ -202,7 +203,7 @@ public class Notifications {
                     : ", account " + match.credential().sourceAccount()));
         }
         if (report.token() != null) {
-            if (!report.token().owner().isIdentity()) {
+            if (report.token().owner().isPerson()) {
                 owners.add(report.token().owner().id());
             }
             lines.add("Exchange token: " + report.token().token().application() + ", owned by "
@@ -297,12 +298,16 @@ public class Notifications {
 
     // ---- helpers ----
 
-    /** Identities have no one to tell but the admins; people are told themselves. */
+    /** Identities and teams have no one to tell but the admins; people are told themselves. */
     private void publishFor(OrganizationUser owner, NotificationEvent event, boolean alsoAdmins, String title,
                             List<String> lines, String link, String targetType, UUID targetId) {
-        boolean identity = owner.isIdentity();
-        notifier.publish(new Notification(owner.organizationId(), event, identity ? Set.of() : Set.of(owner.id()),
-                identity || alsoAdmins, title, List.copyOf(lines), link, targetType, targetId.toString()));
+        boolean person = owner.isPerson();
+        notifier.publish(new Notification(owner.organizationId(), event, person ? Set.of(owner.id()) : Set.of(),
+                !person || alsoAdmins, title, List.copyOf(lines), link, targetType, targetId.toString()));
+    }
+
+    private static String label(OrganizationUser owner) {
+        return owner.isIdentity() ? " (identity)" : owner.isTeam() ? " (team)" : "";
     }
 
     private static List<String> credentialLines(@Nullable CredentialSpec spec, Credential credential,
@@ -311,7 +316,7 @@ public class Notifications {
         lines.add("Spec: " + specName(spec) + (spec == null ? "" : " (" + spec.key() + ")"));
         lines.add("Source: " + source(spec) + (credential.sourceSubject() == null ? ""
                 : ", account " + credential.sourceAccount()));
-        lines.add("Belongs to: " + owner.name() + (owner.isIdentity() ? " (identity)" : ""));
+        lines.add("Belongs to: " + owner.name() + label(owner));
         Instant expiry = credential.expiry();
         if (expiry != null) {
             lines.add("Expires: " + DAY.format(expiry));
@@ -320,7 +325,7 @@ public class Notifications {
     }
 
     private static String credentialLink(OrganizationUser owner) {
-        return owner.isIdentity() ? "/admin/identities/" + owner.id() : "/";
+        return owner.isIdentity() ? "/admin/identities/" + owner.id() : owner.isTeam() ? "/teams/" + owner.id() : "/";
     }
 
     private static String specName(@Nullable CredentialSpec spec) {

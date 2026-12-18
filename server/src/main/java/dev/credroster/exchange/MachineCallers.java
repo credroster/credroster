@@ -10,6 +10,10 @@ import dev.credroster.credential.CredentialService;
 import dev.credroster.org.Organization;
 import dev.credroster.org.OrganizationService;
 import dev.credroster.org.OrganizationUser;
+import dev.credroster.org.TeamRoles;
+import dev.credroster.team.Team;
+import dev.credroster.team.TeamMembership;
+import dev.credroster.team.TeamService;
 import dev.credroster.workload.WorkloadIdentityService;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpStatus;
@@ -17,6 +21,7 @@ import io.micronaut.security.authentication.Authentication;
 import jakarta.inject.Singleton;
 
 import java.text.ParseException;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,9 +41,16 @@ public class MachineCallers {
     private final WorkloadIdentityService workloads;
     private final CredentialService credentials;
     private final AuditService audit;
+    private final CliSessionService cliSessions;
+    private final TeamMembership teamMembership;
+    private final TeamService teams;
 
     public MachineCallers(OrganizationService organizations, WorkloadIdentityService workloads,
-                          CredentialService credentials, AuditService audit) {
+                          CredentialService credentials, AuditService audit, CliSessionService cliSessions,
+                          TeamMembership teamMembership, TeamService teams) {
+        this.cliSessions = cliSessions;
+        this.teamMembership = teamMembership;
+        this.teams = teams;
         this.organizations = organizations;
         this.workloads = workloads;
         this.credentials = credentials;
@@ -56,12 +68,20 @@ public class MachineCallers {
                     UUID.fromString(String.valueOf(attributes.get("exchangeTokenId"))), null, null);
         }
         if ("session".equals(attributes.get("kind"))) {
-            // A person reads their own credentials: no spec list to grant, just what they hold an active value for.
+            // A person reads their own credentials and their teams' shared ones: no spec list to grant, just what they
+            // and their teams hold an active value for.
             OrganizationUser user = organizations.user(org.id(),
                     UUID.fromString(String.valueOf(attributes.get("userId"))));
-            return new MachineCaller(org, user, credentials.heldSpecIds(org.id(), user.id()),
-                    "cli: " + attributes.get("client"), null, null,
-                    UUID.fromString(String.valueOf(attributes.get("cliSessionId"))));
+            UUID sessionId = UUID.fromString(String.valueOf(attributes.get("cliSessionId")));
+            TeamRoles roles = teamMembership.roles(org.id(), user, cliSessions.teamClaims(sessionId));
+            Set<UUID> specIds = new LinkedHashSet<>(credentials.heldSpecIds(org.id(), user.id()));
+            Map<UUID, String> memberOf = new LinkedHashMap<>();
+            for (UUID teamId : roles.member()) {
+                teams.find(teamId).map(Team::key).ifPresent(key -> memberOf.put(teamId, key));
+                specIds.addAll(credentials.heldSpecIds(org.id(), teamId));
+            }
+            return new MachineCaller(org, user, specIds, "cli: " + attributes.get("client"), null, null, sessionId,
+                    memberOf);
         }
         JWTClaimsSet claims = parse(String.valueOf(attributes.get("token")));
         WorkloadIdentityService.Authorized ok;

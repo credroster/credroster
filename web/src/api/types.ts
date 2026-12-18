@@ -15,6 +15,54 @@ export interface Session {
 export interface ActingAs {
   id: string;
   name: string;
+  /** IDENTITY or TEAM. */
+  kind: 'IDENTITY' | 'TEAM';
+  /** Whether the signed-in person may add, rotate and revoke its values (a team's members only read them). */
+  canManage: boolean;
+}
+
+/** A team the signed-in person is in, as the identity provider says for this session. */
+export interface ContextTeam {
+  id: string;
+  key: string;
+  name: string;
+  teamAdmin: boolean;
+}
+
+/** What makes a team: a claim (null: the group claims) and a prefix (null: every value). */
+export interface TeamRule {
+  enabled: boolean;
+  claim: string | null;
+  prefix: string | null;
+}
+
+/** Someone Credroster last saw in a team, or one of its team admins. */
+export interface TeamPerson {
+  id: string;
+  name: string;
+  email: string | null;
+  /** SIGN_IN or SCIM for members; empty for the team admins list. */
+  source: string;
+  /** When last seen; for a team admin, when assigned. */
+  seenAt: string;
+  teamAdmin: boolean;
+}
+
+export interface Team {
+  id: string;
+  key: string;
+  name: string;
+  /** The identity provider's value the rule matched. */
+  value: string;
+  status: 'ACTIVE' | 'DEACTIVATED';
+  active: boolean;
+  /** SCIM when the team follows a SCIM group, otherwise SIGN_IN. */
+  source: 'SCIM' | 'SIGN_IN';
+  member: boolean;
+  teamAdmin: boolean;
+  admins: TeamPerson[];
+  seenMembers: number;
+  createdAt: string;
 }
 
 export interface Context {
@@ -32,6 +80,8 @@ export interface Context {
   version: string;
   /** Where this build's source is (credroster.source-url). */
   sourceUrl: string;
+  /** The teams the person is in, as the identity provider says for this session. */
+  teams: ContextTeam[];
 }
 
 export type CredentialState = 'PENDING' | 'ACTIVE' | 'DEGRADED' | 'EXPIRED' | 'REVOKED' | 'REJECTED';
@@ -174,6 +224,8 @@ export interface User {
   /** A service identity rather than a person. */
   identity: boolean;
   admin: boolean;
+  /** The signed-in admin's own row. */
+  you?: boolean;
 }
 
 /** MANAGED (Credroster's platform store), MEMORY, or a backend's type such as 'aws' or 'bao'. */

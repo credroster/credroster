@@ -15,6 +15,7 @@ import {
   IconShieldCog,
   IconUserPlus,
   IconUsers,
+  IconUsersGroup,
 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 
@@ -59,6 +60,7 @@ export const navSections: NavSection[] = [
         doc: 'usage/exchange-tokens',
         keepAs: true,
       },
+      { path: '/teams', label: 'Teams', icon: icon(IconUsersGroup), doc: 'usage/teams' },
     ],
   },
   {
@@ -94,6 +96,12 @@ export const navSections: NavSection[] = [
         doc: 'admin/settings/provisioning',
       },
       { path: '/admin/identities', label: 'Identities', icon: icon(IconRobot), doc: 'admin/identities' },
+      {
+        path: '/admin/settings/teams',
+        label: 'Team rule',
+        icon: icon(IconUsersGroup),
+        doc: 'admin/settings/teams',
+      },
       { path: '/admin/issuers', label: 'Issuers', icon: icon(IconCertificate), doc: 'admin/issuers' },
     ],
   },

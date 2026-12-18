@@ -14,6 +14,7 @@ import { SourcesPage } from './pages/admin/SourcesPage';
 import { SettingsLayout } from './pages/admin/settings/SettingsLayout';
 import { NotificationsSettingsPage } from './pages/admin/settings/notifications';
 import { AuditSettingsPage } from './pages/admin/settings/audit';
+import { TeamsSettingsPage } from './pages/admin/settings/teams';
 import {
   AdminsSettingsPage,
   ApiKeysSettingsPage,
@@ -26,6 +27,8 @@ import { SpecsPage } from './pages/admin/SpecsPage';
 import { UsersPage } from './pages/admin/UsersPage';
 import { CliLoginPage } from './pages/CliLoginPage';
 import { CredentialsPage } from './pages/CredentialsPage';
+import { TeamPage } from './pages/TeamPage';
+import { TeamsPage } from './pages/TeamsPage';
 import { TokensPage } from './pages/TokensPage';
 
 /** The pages inside an organization. */
@@ -34,6 +37,8 @@ const organizationPages = (
     <Route index element={<CredentialsPage />} />
     <Route path="tokens" element={<TokensPage />} />
     <Route path="cli-login" element={<CliLoginPage />} />
+    <Route path="teams" element={<TeamsPage />} />
+    <Route path="teams/:id" element={<TeamPage />} />
     <Route path="admin" element={<AdminOnly />}>
       <Route path="specs" element={<SpecsPage />} />
       <Route path="sources" element={<SourcesPage />} />
@@ -48,6 +53,7 @@ const organizationPages = (
         <Route path="api-keys" element={<ApiKeysSettingsPage />} />
         <Route path="notifications" element={<NotificationsSettingsPage />} />
         <Route path="audit" element={<AuditSettingsPage />} />
+        <Route path="teams" element={<TeamsSettingsPage />} />
       </Route>
       <Route path="audit" element={<AuditPage />} />
       <Route path="access-reviews" element={<AccessReviewsPage />} />

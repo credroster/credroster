@@ -68,7 +68,7 @@ Keycloak does not send SCIM to applications itself; it needs a community extensi
 | Deactivates (`active: false` by `PUT` or `PATCH`) | **Offboards them**, as **People and workloads → Users → Offboard** does |
 | Deletes (`DELETE /Users/{id}`) | Offboards them too. They stay as a deactivated user so their audit trail and report remain, but leave the SCIM listing and its groups |
 | Reactivates (`active: true`) | Lets them sign in again. Credentials revoked when they were offboarded stay revoked |
-| Creates, replaces, patches or deletes a group (`/Groups`) | Keeps the group, its `externalId` and its members. **Groups grant nothing in Credroster** yet: admins still come from the admin groups in the sign-in token (**Site settings → Admins**) |
+| Creates, replaces, patches or deletes a group (`/Groups`) | Keeps the group, its `externalId` and its members. A group whose name the [team rule](../tasks/teams.md#what-makes-a-team) matches makes or joins its team: the team follows the group by id, and its members are the team's members, changed at once. Other groups grant nothing: admins still come from the admin groups in the sign-in token (**Site settings → Admins**). Deleting a team's group sends the team back to the sign-in claims |
 
 Notes:
 
