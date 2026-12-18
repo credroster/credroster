@@ -34,6 +34,7 @@ const member: Context = {
   openNotices: 0,
   version: '0.1.0',
   sourceUrl: 'https://github.com/credroster/credroster',
+  teams: [],
 };
 const admin: Context = { ...member, admin: true };
 

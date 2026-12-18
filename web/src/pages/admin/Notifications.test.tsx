@@ -19,6 +19,7 @@ const admin: Context = {
   openNotices: 1,
   version: '0.1.0',
   sourceUrl: 'https://github.com/credroster/credroster',
+  teams: [],
 };
 
 const notice: AdminNotice = {

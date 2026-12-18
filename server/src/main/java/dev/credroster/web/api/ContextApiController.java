@@ -1,6 +1,8 @@
 package dev.credroster.web.api;
 
 import dev.credroster.notification.NotificationService;
+import dev.credroster.team.TeamService;
+import dev.credroster.web.api.ApiDtos.ContextTeam;
 import dev.credroster.org.OrganizationUser;
 import dev.credroster.org.Principal;
 import dev.credroster.web.CredrosterVersion;
@@ -31,10 +33,12 @@ public class ContextApiController {
     private final NotificationService notifications;
     private final CredrosterVersion version;
     private final String sourceUrl;
+    private final TeamService teams;
 
     public ContextApiController(ApiSupport api, NotificationService notifications, CredrosterVersion version,
                                 @Value("${credroster.source-url:`https://github.com/credroster/credroster`}")
-                                String sourceUrl) {
+                                String sourceUrl, TeamService teams) {
+        this.teams = teams;
         this.api = api;
         this.notifications = notifications;
         this.version = version;
@@ -50,6 +54,9 @@ public class ContextApiController {
                 principal.admin(),
                 acting ? new ActingAs(subject.id().toString(), subject.name()) : null,
                 principal.org().contactName(), principal.org().contactEmail(),
-                notifications.openNoticeCount(principal), version.get(), sourceUrl);
+                notifications.openNoticeCount(principal), version.get(), sourceUrl,
+                teams.list(principal).stream().filter(TeamService.View::member)
+                        .map(v -> new ContextTeam(v.team().userId().toString(), v.team().key(), v.owner().name(),
+                                v.teamAdmin())).toList());
     }
 }

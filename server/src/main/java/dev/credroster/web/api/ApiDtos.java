@@ -30,6 +30,11 @@ public final class ApiDtos {
     public record ActingAs(String id, String name) {
     }
 
+    /** A team the signed-in person is in, for the navigation and the credentials page. */
+    @Serdeable
+    public record ContextTeam(String id, String key, String name, boolean teamAdmin) {
+    }
+
     @Serdeable
     public record Context(String orgName, String orgCode, String userName, boolean admin,
                           @Nullable ActingAs acting, @Nullable String contactName,
@@ -37,7 +42,9 @@ public final class ApiDtos {
                           /** Admin notices waiting to be looked at, for the banner; always 0 for people who are not admins. */
                           long openNotices,
                           /** This build's version, and where its source is (see credroster.source-url). */
-                          String version, String sourceUrl) {
+                          String version, String sourceUrl,
+                          /** The teams the person is in, as the identity provider says for this session. */
+                          List<ContextTeam> teams) {
     }
 
     @Serdeable

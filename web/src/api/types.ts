@@ -17,6 +17,14 @@ export interface ActingAs {
   name: string;
 }
 
+/** A team the signed-in person is in, as the identity provider says for this session. */
+export interface ContextTeam {
+  id: string;
+  key: string;
+  name: string;
+  teamAdmin: boolean;
+}
+
 export interface Context {
   orgName: string;
   orgCode: string;
@@ -32,6 +40,8 @@ export interface Context {
   version: string;
   /** Where this build's source is (credroster.source-url). */
   sourceUrl: string;
+  /** The teams the person is in, as the identity provider says for this session. */
+  teams: ContextTeam[];
 }
 
 export type CredentialState = 'PENDING' | 'ACTIVE' | 'DEGRADED' | 'EXPIRED' | 'REVOKED' | 'REJECTED';

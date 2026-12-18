@@ -7,6 +7,8 @@ import dev.credroster.org.MembershipService;
 import dev.credroster.org.Organization;
 import dev.credroster.org.OrganizationUser;
 import dev.credroster.org.Principal;
+import dev.credroster.org.TeamRoles;
+import dev.credroster.team.TeamMembership;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.security.authentication.Authentication;
 import jakarta.inject.Singleton;
@@ -24,9 +26,11 @@ public class PrincipalResolver {
     private final MembershipService membership;
     private final DefaultOrganization defaultOrganization;
     private final Identities identities;
+    private final TeamMembership teams;
 
     public PrincipalResolver(OrganizationResolver organizations, MembershipService membership,
-                             DefaultOrganization defaultOrganization, Identities identities) {
+                             DefaultOrganization defaultOrganization, Identities identities, TeamMembership teams) {
+        this.teams = teams;
         this.organizations = organizations;
         this.membership = membership;
         this.defaultOrganization = defaultOrganization;
@@ -40,7 +44,10 @@ public class PrincipalResolver {
                 || inAny(defaultOrganization.configuredAdminGroups(org), authentication)
                 || inAny(org.adminGroups(), authentication);
         OrganizationUser user = membership.enter(org, identity, adminByConfiguration);
-        return new Principal(org, user, isAdmin(org, user, authentication) || adminByConfiguration);
+        // Teams are what the identity provider says for this session (or, for a team that follows a SCIM group, what
+        // SCIM says now).
+        TeamRoles roles = teams.signedIn(org, user, authentication);
+        return new Principal(org, user, isAdmin(org, user, authentication) || adminByConfiguration, roles);
     }
 
     private static boolean inAny(Set<String> groups, Authentication authentication) {
