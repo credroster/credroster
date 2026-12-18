@@ -151,6 +151,7 @@ describe('navigation', () => {
     expect(links).toEqual([
       'Credentials',
       'Exchange tokens',
+      'Teams',
       'Specs',
       'Sources',
       'Secret store',
@@ -159,6 +160,7 @@ describe('navigation', () => {
       'Admins',
       'Provisioning',
       'Identities',
+      'Team rule',
       'Issuers',
       'Audit log',
       'Access reviews',

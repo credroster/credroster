@@ -39,7 +39,8 @@ class AssetsTest {
     @Test
     void appRoutesServeTheSameShellSoDeepLinksWork() {
         assumeTrue(page.available(), "frontend not built");
-        for (String path : new String[]{"/tokens", "/cli-login", "/admin/specs", "/admin/users"}) {
+        for (String path : new String[]{"/tokens", "/cli-login", "/teams",
+                "/teams/0b7c2f5e-3f1a-4c8e-9d2b-6a1e4f0c9d11", "/admin/specs", "/admin/users"}) {
             HttpResponse<String> response = http.toBlocking().exchange(HttpRequest.GET(path)
                     .accept(MediaType.TEXT_HTML), String.class);
             assertEquals(200, response.code(), path);

@@ -13,6 +13,7 @@ What is built and what is next. Credroster is an early, working product for one 
 | CLI | `login` (in the browser or with a token), `ls`, `get`, `env`, `run`, `inject`, with log masking in CI. Releases are signed and have build provenance. In [credroster-cli](https://github.com/credroster/credroster-cli). |
 | CI integrations | The GitHub Action, the Buildkite plugin and the GitLab template. Tested against stand-ins only, not yet on real runners. |
 | Offboarding and leaks | Who depends on what, revoke at the source, one-action offboarding, ending a person's sessions, SCIM, leak response. |
+| Teams | Teams from the identity provider's groups (or a claim of your own) and SCIM groups; shared credentials that team admins manage and members read, in the app. See [teams](guide/tasks/teams.md). |
 | Governance | Notifications, access reviews, the audit log with export, SIEM streaming and retention. |
 | Automation | The versioned admin API and the [Terraform provider](https://registry.terraform.io/providers/credroster/credroster/latest), on the Terraform Registry with signed releases. |
 | Deployment | The container image (signed, with build provenance and an SBOM), health checks, backup and restore guidance. One instance. |
@@ -22,8 +23,9 @@ What is built and what is next. Credroster is an early, working product for one 
 
 - **Short-lived credentials:** a GitHub App source that mints an installation token per read, so nothing long-lived is
   stored.
-- **Shared secrets:** credentials owned by a team rather than a person, for accounts several people use. Until then a
-  source account held by two owners is accepted and flagged to admins.
+- **Teams, next steps:** identities owned by a team and managed by its team admins; offboarding and access reviews
+  that cover shared credentials; notifications to team admins; moving a person's credential to a team when two people
+  hold one source account (accepted and flagged to admins until then).
 - **Deployment:** a Helm chart, running several instances, and caching on the machine API so a short outage does not
   fail deploys.
 - **CI:** trying the integrations on real runners, and checking the CLI's signature in the Buildkite plugin and GitLab

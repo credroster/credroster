@@ -39,6 +39,9 @@ import type {
   Settings,
   Spec,
   StoreMode,
+  Team,
+  TeamPerson,
+  TeamRule,
   Tokens,
   User,
   NotificationChannel,
@@ -67,6 +70,8 @@ export const keys = {
   notices: () => ['admin', 'notices'] as const,
   reviews: () => ['admin', 'access-reviews'] as const,
   myReview: () => ['access-reviews', 'mine'] as const,
+  teams: () => ['teams'] as const,
+  teamRule: () => ['admin', 'settings', 'teams'] as const,
 };
 
 export function useOrgContext(as: string | null) {
@@ -308,6 +313,78 @@ export function useRevokeCliSession() {
   return useMutation({
     mutationFn: (id: string) => api.post<void>(`/api/cli-sessions/${id}/revoke`),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.cliSessions() }),
+  });
+}
+
+// ---- teams ----
+
+/** Every team for a global admin; the person's own teams for anyone else. */
+export function useTeams() {
+  return useQuery({ queryKey: keys.teams(), queryFn: () => api.get<Team[]>('/api/teams') });
+}
+
+export function useTeam(id: string) {
+  return useQuery({ queryKey: [...keys.teams(), id], queryFn: () => api.get<Team>(`/api/teams/${id}`) });
+}
+
+/** Who Credroster last saw in the team. */
+export function useTeamMembers(id: string) {
+  return useQuery({
+    queryKey: [...keys.teams(), id, 'members'],
+    queryFn: () => api.get<TeamPerson[]>(`/api/teams/${id}/members`),
+  });
+}
+
+function useTeamMutation<I>(send: (api: Api, input: I) => Promise<Team>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: I) => send(api, input),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.teams() });
+      client.invalidateQueries({ queryKey: ['context'] });
+    },
+  });
+}
+
+export const useAssignTeamAdmin = () =>
+  useTeamMutation((call, input: { teamId: string; userId: string }) =>
+    call.post<Team>(`/api/teams/${input.teamId}/admins`, { userId: input.userId }),
+  );
+
+export const useRemoveTeamAdmin = () =>
+  useTeamMutation((call, input: { teamId: string; userId: string }) =>
+    call.post<Team>(`/api/teams/${input.teamId}/admins/${input.userId}/remove`),
+  );
+
+export const useRenameTeam = () =>
+  useTeamMutation((call, input: { teamId: string; name: string }) =>
+    call.post<Team>(`/api/teams/${input.teamId}/name`, { name: input.name }),
+  );
+
+export const useSetTeamStatus = () =>
+  useTeamMutation((call, input: { teamId: string; status: 'ACTIVE' | 'DEACTIVATED' }) =>
+    call.post<Team>(`/api/teams/${input.teamId}/status`, { status: input.status }),
+  );
+
+/** A global admin links the team to a SCIM group with its name, or, with null, stops following one. */
+export const useFollowScimGroup = () =>
+  useTeamMutation((call, input: { teamId: string; groupId: string | null }) =>
+    call.post<Team>(`/api/teams/${input.teamId}/scim-group`, { groupId: input.groupId }),
+  );
+
+export function useTeamRule() {
+  return useQuery({ queryKey: keys.teamRule(), queryFn: () => api.get<TeamRule>('/api/admin/settings/teams') });
+}
+
+export function useSaveTeamRule() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (rule: TeamRule) => api.put<TeamRule>('/api/admin/settings/teams', rule),
+    onSuccess: (saved) => {
+      client.setQueryData(keys.teamRule(), saved);
+      client.invalidateQueries({ queryKey: keys.teams() });
+      client.invalidateQueries({ queryKey: ['context'] });
+    },
   });
 }
 
