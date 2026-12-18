@@ -29,12 +29,13 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Teams (roadmap F1): made by the rule from what the identity provider sends at sign-in or over SCIM (a SCIM group
- * decides a team's members once a global admin links it); team admins assigned by global admins and only while they
- * are in the team; shared credentials that team admins manage and members only read.
+ * Teams (roadmap F1): made by the rule from what the identity provider sends at sign-in or over SCIM; team admins
+ * assigned by global admins and only while they are in the team; shared credentials that team admins manage and
+ * members only read, in the web app and from the CLI.
  */
 @MicronautTest(transactional = false)
 class TeamsApiTest extends ApiTestSupport {
@@ -195,6 +196,61 @@ class TeamsApiTest extends ApiTestSupport {
         json(post("/api/admin/users/" + person(BOB).id() + "/status", Map.of("status", "DEACTIVATED"), ADMIN,
                 org.code()));
         assertTrue(((List<?>) teamByKey("payments").get("admins")).isEmpty());
+    }
+
+    // ---- the CLI ----
+
+    @Test
+    void aCliSessionReadsTheTeamsSharedCredentialsByTheOwnerRule() {
+        rule(true, null, "team-");
+        String bob = BOB + "|team-payments,team-ops";
+        String carol = CAROL + "|team-payments,team-ops";
+        teamsOf(bob);
+        String payments = (String) teamByKey("payments").get("id");
+        String ops = (String) teamByKey("ops").get("id");
+        for (String teamId : List.of(payments, ops)) {
+            json(post("/api/teams/" + teamId + "/admins", Map.of("userId", person(BOB).id().toString()), ADMIN,
+                    org.code()));
+        }
+        source.accept("pay-value");
+        assertEquals(HttpStatus.CREATED, status(submit(bob, payments, "pay-value")));
+        jobs.runDue();
+
+        String token = cliSession(carol);
+        Map<String, Object> read = json(HttpRequest.GET("/api/v1/credentials/deploy-key").bearerAuth(token));
+        assertEquals("pay-value", read.get("value"));
+        assertEquals("payments", read.get("owner"));
+        List<Map<String, Object>> listed = jsonList(HttpRequest.GET("/api/v1/credentials").bearerAuth(token));
+        assertEquals(1, listed.size());
+        assertEquals("payments", listed.getFirst().get("owner"));
+        assertEquals(List.of("payments"), listed.getFirst().get("teams"));
+        assertTrue(audit.forSubject(org.id(), java.util.UUID.fromString(payments)).stream()
+                .anyMatch(e -> "CREDENTIAL_READ".equals(e.action()) && person(CAROL).id().equals(e.actorId())
+                        && e.data() != null && e.data().contains("payments")), "audited per reader");
+
+        source.accept("ops-value");
+        assertEquals(HttpStatus.CREATED, status(submit(bob, ops, "ops-value")));
+        jobs.runDue();
+        assertEquals(HttpStatus.CONFLICT, status(HttpRequest.GET("/api/v1/credentials/deploy-key").bearerAuth(token)),
+                "two teams and no own value");
+        assertNull(jsonList(HttpRequest.GET("/api/v1/credentials").bearerAuth(token)).getFirst().get("owner"));
+        assertEquals("ops-value", json(HttpRequest.GET("/api/v1/credentials/deploy-key?team=ops").bearerAuth(token))
+                .get("value"));
+        assertEquals(HttpStatus.FORBIDDEN, status(HttpRequest.GET("/api/v1/credentials/deploy-key?team=other")
+                .bearerAuth(token)));
+        assertEquals(1, jsonList(HttpRequest.GET("/api/v1/credentials?team=ops").bearerAuth(token)).size());
+
+        source.accept("carol-value");
+        assertEquals(HttpStatus.CREATED, status(post("/api/credentials", Map.of("specId", deployKey.id().toString(),
+                "value", "carol-value"), carol, org.code())));
+        jobs.runDue();
+        Map<String, Object> own = json(HttpRequest.GET("/api/v1/credentials/deploy-key").bearerAuth(token));
+        assertEquals("carol-value", own.get("value"), "a person's own value comes first");
+        assertEquals("self", own.get("owner"));
+
+        // A session approved without the teams does not read their values.
+        String plain = cliSession(DAVE);
+        assertTrue(jsonList(HttpRequest.GET("/api/v1/credentials").bearerAuth(plain)).isEmpty());
     }
 
     // ---- SCIM ----

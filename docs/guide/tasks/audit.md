@@ -59,7 +59,7 @@ in the server log.
 | `CREDENTIAL_REPLACED` | An older value was revoked because a newer one passed its check | info | `by`, `reason` |
 | `CREDENTIAL_REVEALED` | A person was shown a credential's value | notice | — |
 | `CREDENTIAL_DESTINATION_CONFIRMED` | A credential's owner agreed to send it to its source's new address | notice | `source`, `hosts` |
-| `CREDENTIAL_READ` | An application, workload or CLI session read a credential's value | info | `application`, `via` |
+| `CREDENTIAL_READ` | An application, workload or CLI session read a credential's value | info | `application`, `via`, `team` |
 | `CREDENTIAL_READ_REFUSED` | A known caller was refused a credential: a token outside its specs, a revoked or expired token or CLI session, a workload token no trust policy accepts, or a reveal of someone else's value | warning | `application`, `via`, `spec`, `reason` |
 | `CREDENTIAL_REVOKED` | A credential was revoked in Credroster | warning | `sourceRevocation` |
 | `EXCHANGE_TOKEN_CREATED` | An exchange token was created | info | `application`, `expiry` |

@@ -12,9 +12,13 @@ import dev.credroster.org.Principal;
 import dev.credroster.session.JdbcSessionStore;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.core.type.Argument;
+import io.micronaut.serde.ObjectMapper;
 import io.micronaut.transaction.annotation.Transactional;
 import jakarta.inject.Singleton;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -62,12 +66,14 @@ public class CliSessionService {
     private final AuditService audit;
     private final Clock clock;
     private final Duration lifetime;
+    private final ObjectMapper json;
     private final JdbcSessionStore browserSessions;
 
     public CliSessionService(CliLoginRepository logins, CliSessionRepository sessions,
                              OrganizationRepository organizations, OrganizationUserRepository users, AuditService audit,
                              Clock clock, @Value("${credroster.cli.session-lifetime:12h}") Duration lifetime,
-                             JdbcSessionStore browserSessions) {
+                             ObjectMapper json, JdbcSessionStore browserSessions) {
+        this.json = json;
         this.browserSessions = browserSessions;
         this.logins = logins;
         this.sessions = sessions;
@@ -94,7 +100,8 @@ public class CliSessionService {
 
     /**
      * The signed-in person approves a CLI login. Returns the one-time code the browser hands to the CLI. Always for the
-     * person themselves: an admin acting as an identity cannot sign the CLI in as it.
+     * person themselves: an admin acting as an identity cannot sign the CLI in as it. The session keeps the team values
+     * of the browser session approving it, so it reads the same teams' shared credentials.
      */
     @Transactional
     public String authorize(Principal principal, String challenge, @Nullable String client) {
@@ -112,7 +119,8 @@ public class CliSessionService {
         logins.deleteExpired(now.minus(Duration.ofHours(1)));
         String code = CODE_PREFIX + random();
         logins.save(new CliLogin(UUID.randomUUID(), principal.org().id(), principal.user().id(),
-                ExchangeTokenService.hash(code), challenge, name, now.plus(CODE_LIFETIME), now, null));
+                ExchangeTokenService.hash(code), challenge, name, now.plus(CODE_LIFETIME), now, null,
+                write(principal.teams().claims())));
         return code;
     }
 
@@ -142,7 +150,8 @@ public class CliSessionService {
         Organization org = organizations.findById(login.organizationId()).orElseThrow(() -> refused);
         String value = SESSION_PREFIX + random();
         CliSession session = sessions.save(new CliSession(UUID.randomUUID(), org.id(), user.id(), login.client(),
-                ExchangeTokenService.hash(value), now.plus(lifetime(org)), TokenStatus.ACTIVE, now, null));
+                ExchangeTokenService.hash(value), now.plus(lifetime(org)), TokenStatus.ACTIVE, now, null,
+                login.teamClaims()));
         audit.record(AuditEvent.of(org.id(), AuditAction.CLI_SESSION_CREATED).actor(user.id()).subject(user.id())
                 .target("cli_session", session.id()).with("client", session.client())
                 .with("expiry", String.valueOf(session.expiry()))
@@ -197,8 +206,8 @@ public class CliSessionService {
 
     /**
      * An admin ends all of a person's browser and CLI sessions without deactivating them: the next sign-in brings what
-     * the identity provider says now (their groups). For the runbook "remove them from the group, then end their
-     * Credroster sessions" when the identity provider does not use SCIM.
+     * the identity provider says now (their groups and teams). For the runbook "remove them from the group, then end
+     * their Credroster sessions" when the identity provider does not use SCIM.
      */
     @Transactional
     public Ended endAll(Principal admin, UUID userId) {
@@ -238,6 +247,31 @@ public class CliSessionService {
         audit.record(AuditEvent.of(session.organizationId(), AuditAction.CLI_SESSION_REVOKED).actor(actor)
                 .subject(session.userId()).target("cli_session", session.id()).with("client", session.client())
                 .detail(session.client()));
+    }
+
+    /** The team values a session keeps from the browser session that approved it. */
+    public List<String> teamClaims(UUID sessionId) {
+        return sessions.findById(sessionId).map(s -> read(s.teamClaims())).orElse(List.of());
+    }
+
+    private String write(List<String> values) {
+        try {
+            return json.writeValueAsString(values);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private List<String> read(@Nullable String stored) {
+        if (stored == null || stored.isBlank()) {
+            return List.of();
+        }
+        try {
+            List<String> values = json.readValue(stored, Argument.listOf(String.class));
+            return values == null ? List.of() : values;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     static String s256(String verifier) {
