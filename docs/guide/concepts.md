@@ -78,10 +78,10 @@ it into Credroster.
 - **One current value.** Adding a new value keeps the current one working until the new one passes its check; then the
   older values are revoked (also at the source, unless the spec turns that off) and deleted. A value that fails changes
   nothing. This is how a credential is rotated without a redeploy.
-- **One account per source.** A person's credentials for one source must all belong to the same account there. Two
+- **One account per source.** An owner's credentials for one source must all belong to the same account there. Two
   people holding the same account (a colleague's or a shared token) is allowed, but admins get a *shared source
-  account* [notice](tasks/notifications.md). Shared secrets, owned by a team rather than a person, are on the
-  [roadmap](../roadmap.md).
+  account* [notice](tasks/notifications.md). For an account several people use, give it to a
+  [team](tasks/teams.md) as a shared credential instead.
 - **Values are never in Credroster's database**: they are in the organization's [secret store](setup/secret-stores.md).
 
 ### States

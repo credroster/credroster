@@ -15,10 +15,13 @@ import dev.credroster.secretstore.SecretValue;
 import dev.credroster.settings.OrganizationSettingsService;
 import dev.credroster.source.ApiKeySources;
 import dev.credroster.source.SourceConfigService;
+import dev.credroster.team.TeamMembership;
+import dev.credroster.team.TeamService;
 import dev.credroster.spec.CredentialSpec;
 import dev.credroster.spec.CredentialSpecService;
 import dev.credroster.workload.WorkloadIdentityService;
 import io.micronaut.context.annotation.Property;
+import io.micronaut.security.authentication.Authentication;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
@@ -37,14 +40,16 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Not a test: like {@link DevServer}, but seeded with a realistic organization for the website's screenshots (people,
  * GitHub and API key sources, verified and rejected credentials, applications that read them, an identity with a
- * trust policy, an open access review). A stand-in GitHub and API service answer the checks locally.
+ * trust policy, an open access review, two teams with shared credentials). A stand-in GitHub and API service answer the checks locally.
  * Run with {@code -Dshowcase=minutes}; sign in at /__login?user=root@example.com|credroster-admins&next=/path.
  */
 @MicronautTest(transactional = false)
@@ -70,6 +75,8 @@ class ShowcaseServer {
     @Inject WorkloadIdentityService trust;
     @Inject AccessReviewService reviews;
     @Inject JobRunner jobs;
+    @Inject TeamService teams;
+    @Inject TeamMembership membership;
 
     /** A GitHub stand-in: each token has a login, the scopes it reports and an expiry. */
     record GitHubToken(String login, String scopes, Instant expiry) {
@@ -123,6 +130,24 @@ class ShowcaseServer {
 
     private Principal person(Organization org, String email, String name) {
         return new Principal(org, orgs.findOrProvisionPerson(org, email, name), false);
+    }
+
+    /** Signs a person in with these groups, as the identity provider would send them: teams are created and seen. */
+    private Principal signIn(Principal person, String... groups) {
+        String email = person.user().email();
+        Authentication auth = Authentication.build(email, List.of(groups), Map.of("email", email, "name", email));
+        return new Principal(person.org(), person.user(), person.admin(),
+                membership.signedIn(person.org(), person.user(), auth));
+    }
+
+    /** The person's teams as they are now (after a team admin was assigned). */
+    private Principal again(Principal person) {
+        return new Principal(person.org(), person.user(), person.admin(),
+                membership.roles(person.org().id(), person.user(), person.teams().claims()));
+    }
+
+    private TeamService.View team(Principal admin, String value) {
+        return teams.list(admin).stream().filter(v -> value.equals(v.team().claimValue())).findFirst().orElseThrow();
     }
 
     @Test
@@ -214,6 +239,30 @@ class ShowcaseServer {
             github.put("ghp_platform_ci_release_example", new GitHubToken("example-deploy-bot", "repo, write:packages", in90));
             credentials.submit(admin, platformCi.id(), release.id(), SecretValue.of("ghp_platform_ci_release_example"));
             credentials.submit(admin, platformCi.id(), datadog.id(), SecretValue.of("dd-example-alice-datadog"));
+            jobs.runDue();
+
+            // Teams from the identity provider's groups, each with shared credentials its team admin manages.
+            teams.saveRule(admin, true, null, "team-");
+            alice = signIn(alice, "team-platform");
+            ben = signIn(ben, "team-platform", "team-payments");
+            priya = signIn(priya, "team-payments");
+            admin = signIn(admin, "credroster-admins");
+            UUID platform = team(admin, "team-platform").team().userId();
+            UUID payments = team(admin, "team-payments").team().userId();
+            teams.rename(admin, platform, "Platform");
+            teams.rename(admin, payments, "Payments");
+            teams.assignAdmin(admin, platform, alice.user().id());
+            teams.assignAdmin(admin, payments, priya.user().id());
+            alice = again(alice);
+            priya = again(priya);
+            github.put("ghp_platform_deploy_example", new GitHubToken("example-platform-bot", "repo, write:packages", in90));
+            github.put("ghp_platform_packages_example", new GitHubToken("example-platform-bot", "read:packages", in30));
+            apiKeys.add("dd-example-platform-datadog");
+            apiKeys.add("sk-example-payments-openai");
+            credentials.submit(alice, platform, release.id(), SecretValue.of("ghp_platform_deploy_example"));
+            credentials.submit(alice, platform, packages.id(), SecretValue.of("ghp_platform_packages_example"));
+            credentials.submit(alice, platform, datadog.id(), SecretValue.of("dd-example-platform-datadog"));
+            credentials.submit(priya, payments, openai.id(), SecretValue.of("sk-example-payments-openai"));
             jobs.runDue();
 
             reviews.start(admin, new AccessReviewService.StartInput("Q4 access review", AccessReview.Scope.ALL, null,
