@@ -82,6 +82,7 @@ in the server log.
 | `SCIM_GROUP_CREATED` | The identity provider created a group over SCIM | info | `name`, `members` |
 | `SCIM_GROUP_UPDATED` | The identity provider changed a group over SCIM | info | `name`, `members` |
 | `SCIM_GROUP_DELETED` | The identity provider deleted a group over SCIM | info | `name` |
+| `SESSIONS_ENDED` | An admin ended a person's browser and CLI sessions | warning | `browserSessions`, `cliSessions` |
 | `LEAK_CHECKED` | A value was looked up as leaked | depends | `credentialsMatched`, `tokenMatched` |
 | `SPEC_CREATED` | A spec was created | notice | `spec`, `name` |
 | `SPEC_UPDATED` | A spec was changed | notice | `name`, `scopes`, `allowUnverified`, `revokeReplaced` |

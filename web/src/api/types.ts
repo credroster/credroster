@@ -174,6 +174,8 @@ export interface User {
   /** A service identity rather than a person. */
   identity: boolean;
   admin: boolean;
+  /** The signed-in admin's own row. */
+  you?: boolean;
 }
 
 /** MANAGED (Credroster's platform store), MEMORY, or a backend's type such as 'aws' or 'bao'. */

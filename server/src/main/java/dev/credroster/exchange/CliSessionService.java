@@ -9,6 +9,7 @@ import dev.credroster.org.OrganizationRepository;
 import dev.credroster.org.OrganizationUser;
 import dev.credroster.org.OrganizationUserRepository;
 import dev.credroster.org.Principal;
+import dev.credroster.session.JdbcSessionStore;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.transaction.annotation.Transactional;
@@ -61,10 +62,13 @@ public class CliSessionService {
     private final AuditService audit;
     private final Clock clock;
     private final Duration lifetime;
+    private final JdbcSessionStore browserSessions;
 
     public CliSessionService(CliLoginRepository logins, CliSessionRepository sessions,
                              OrganizationRepository organizations, OrganizationUserRepository users, AuditService audit,
-                             Clock clock, @Value("${credroster.cli.session-lifetime:12h}") Duration lifetime) {
+                             Clock clock, @Value("${credroster.cli.session-lifetime:12h}") Duration lifetime,
+                             JdbcSessionStore browserSessions) {
+        this.browserSessions = browserSessions;
         this.logins = logins;
         this.sessions = sessions;
         this.organizations = organizations;
@@ -185,6 +189,39 @@ public class CliSessionService {
                 .filter(s -> principal.admin() || s.userId().equals(principal.user().id()))
                 .orElseThrow(() -> CredrosterException.notFound("CLI session"));
         end(session, principal.user().id());
+    }
+
+    /** How many sessions {@link #endAll} ended. */
+    public record Ended(long browserSessions, int cliSessions) {
+    }
+
+    /**
+     * An admin ends all of a person's browser and CLI sessions without deactivating them: the next sign-in brings what
+     * the identity provider says now (their groups). For the runbook "remove them from the group, then end their
+     * Credroster sessions" when the identity provider does not use SCIM.
+     */
+    @Transactional
+    public Ended endAll(Principal admin, UUID userId) {
+        admin.requireAdmin();
+        OrganizationUser person = users.findByIdAndOrganizationId(userId, admin.org().id())
+                .filter(OrganizationUser::isPerson).orElseThrow(() -> CredrosterException.notFound("person"));
+        if (person.id().equals(admin.user().id())) {
+            throw CredrosterException.invalid("You cannot end your own sessions here. Sign out instead.");
+        }
+        long browser = person.email() == null ? 0 : browserSessions.revokeAll(person.email());
+        int cli = 0;
+        Instant now = clock.instant();
+        for (CliSession session : sessions.findByOrganizationIdAndUserIdOrderByCreatedAtDesc(admin.org().id(),
+                person.id())) {
+            if (session.isActive(now)) {
+                end(session, admin.user().id());
+                cli++;
+            }
+        }
+        audit.record(AuditEvent.of(admin.org().id(), AuditAction.SESSIONS_ENDED).actor(admin.user().id())
+                .subject(person.id()).target("user", person.id()).with("browserSessions", browser)
+                .with("cliSessions", cli).detail(browser + " browser, " + cli + " CLI"));
+        return new Ended(browser, cli);
     }
 
     /** {@code credroster logout}: the session ends itself. */

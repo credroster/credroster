@@ -89,7 +89,7 @@ What is not done yet. The [roadmap](../roadmap.md) tracks them.
 |---|---|---|
 | No rate limits on sign-in or the machine API (the admin API has one per key) | Tokens are long and random, so guessing is not practical, but a flood of requests can slow the server. | Rate-limit at the proxy in front of Credroster. |
 | The audit log in Postgres is not tamper-evident | Someone with write access to the database can delete or change entries unseen. | Turn on an audit stream to a SIEM or syslog host that Credroster's operators cannot change. |
-| Admin rights from groups are read at sign-in | Removing someone from an admin group takes effect when their session ends (up to 8 hours). | Deactivate the person, or remove them from **Admins**, to end it at once. |
+| Admin rights from groups are read at sign-in | Removing someone from an admin group takes effect when their session ends (up to 8 hours). | Deactivate the person, remove them from **Admins**, or [end their sessions](tasks/offboarding.md#ending-someones-sessions), to end it at once. |
 | The server can read every value it governs | No design inside Credroster can prevent that. | Keep the server and its store credentials with few operators, separate from Credroster's admins and audited. |
 | No independent security assessment yet | The code has had an internal review, not an outside one. | Report what you find: [SECURITY.md](../../SECURITY.md). |
 
