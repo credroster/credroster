@@ -21,7 +21,7 @@ public enum AuditAction {
     CREDENTIAL_DESTINATION_CONFIRMED("A credential's owner agreed to send it to its source's new address",
             AuditSeverity.NOTICE, "source", "hosts"),
     CREDENTIAL_READ("An application, workload or CLI session read a credential's value", AuditSeverity.INFO, "application",
-            "via"),
+            "via", "team"),
     CREDENTIAL_READ_REFUSED("A known caller was refused a credential: a token outside its specs, a revoked or "
             + "expired token or CLI session, a workload token no trust policy accepts, or a reveal of someone else's "
             + "value", AuditSeverity.WARNING, "application", "via", "spec", "reason"),

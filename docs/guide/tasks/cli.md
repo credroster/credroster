@@ -153,6 +153,24 @@ registry-read  Registry read  apikey  no
 `AVAILABLE` is `no` when there is no active credential for the spec: add one, or fix the one you have, on the
 **Credentials** page. `credroster ls --json` prints the API's answer.
 
+### Teams
+
+Signed in with the browser, you also read the shared credentials of your [teams](teams.md). `ls` then says whose value
+each one is:
+
+```console
+$ credroster ls
+KEY         NAME        SOURCE  AVAILABLE  OWNER
+deploy-key  Deploy key  apikey  yes        teams ops, payments: choose with --team
+npm-token   npm token   apikey  yes        you (also payments)
+```
+
+Your own value comes first; with none, the one team's that holds one. When several of your teams hold one, name the
+team: `credroster run --team payments deploy-key -- ./deploy.sh`. `--team KEY` (or `$CREDROSTER_TEAM`) works on `ls`,
+`get`, `env`, `run` and `inject`. An exchange token or a workload token reads as its own identity and refuses
+`--team`. Your teams are those of the browser sign-in that approved `credroster login`; if you were added to a team
+since, log in again.
+
 ## 4. Run a program with its credentials
 
 `credroster run` reads the credentials, sets them as environment variables, and **replaces itself** with the command
@@ -328,6 +346,8 @@ line. `run` exits with the program's own code. Messages never contain a value or
 | `warning: --audience is not used with --oidc ...` | A `gitlab`, `env:` or `file:` token is already issued with its own audience | Set the audience where the token is issued (GitLab: `id_tokens:`), and the same one in the policy |
 | `no trust policy lets this token read "x"` | No policy matches the token's audience and claims, or it does not cover the spec (`403`) | Compare the claims shown with the policy |
 | `several trust policies match` | (`409`) | Pass `--policy NAME` |
+| `several of your teams hold "x"` | You hold no value for the spec and more than one of your teams does (`409`) | Pass `--team KEY` |
+| `you are not in the team "x"` | `--team` names a team you are not in, as your sign-in said (`403`) | Check the key on the **Teams** page; log in again if you were added since |
 | `this job has no OIDC token` | The job may not request one, or it is a pull request from a fork | Add `permissions: id-token: write` |
 | `X is already set in the environment` | `run` would replace a variable you already have | Unset it, map to another name, or `--override` |
 | `refusing to send a token over plain HTTP` | The address is `http://` and not this machine | Use `https://` |

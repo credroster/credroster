@@ -90,8 +90,9 @@ SCIM group it follows by id once a global admin linked one with that name (`scim
   a team by itself: a SCIM `displayName` has no path, so a nested or duplicate group could otherwise take over an
   existing team. A global admin picks the group (`TeamService.followScim`).
 - **Membership is never stored as a grant.** It is worked out on each request: for a team that follows a SCIM group,
-  from that group's members (`scim_group_member`); for any other, from the session's claims. `team_member_seen`
-  records who was last seen where, for display and reports only.
+  from that group's members (`scim_group_member`); for any other, from the session's claims (a CLI session keeps the
+  matched values of the browser session that approved it, `cli_session.team_claims`). `team_member_seen` records who
+  was last seen where, for display and reports only.
 - **Team admins** (`team_admin`) are assigned by global admins, count only while the person is a member, and are
   removed when Credroster sees them leave (sign-in, SCIM, deactivation through the `UserDeactivated` event).
 - `Principal` carries the person's `TeamRoles` (member of, team admin of, the matched claim values); `AccessService`
@@ -282,7 +283,8 @@ capabilities up front so the core never calls an operation an adapter does not s
 6. **Teams come from the identity provider (December 2026).** Membership is what the sign-in claims (the group claims
    or one custom claim) or a SCIM group say, never something Credroster stores; a SCIM group, once a global admin links
    it, decides alone. Teams are created on first sight under a rule a global admin sets. Team admins are assigned by
-   global admins and count only while they are members; members only read shared credentials. Teams have no exchange
+   global admins and count only while they are members; members only read shared credentials. A person's own value wins
+   on the machine API; several teams and no own value is a `409` until `?team=` picks one. Teams have no exchange
    tokens. Specs stay global. The plan and its trade-offs are kept outside this repository.
 
 ## Open Questions
