@@ -40,8 +40,8 @@ public enum AuditAction {
     PERSON_ADDED("An admin added a person", AuditSeverity.NOTICE, "email", "admin"),
     USER_PROVISIONED("A person was added on first sign-in or through SCIM", AuditSeverity.NOTICE, "email"),
     USER_ADMIN_CHANGED("A person was made an admin, or stopped being one", AuditSeverity.NOTICE, "admin"),
-    USER_RENAMED("A person or identity was renamed", AuditSeverity.NOTICE, "name"),
-    USER_STATUS_CHANGED("A person or identity was deactivated or reactivated", AuditSeverity.NOTICE, "status"),
+    USER_RENAMED("A person, identity or team was renamed", AuditSeverity.NOTICE, "name"),
+    USER_STATUS_CHANGED("A person, identity or team was deactivated or reactivated", AuditSeverity.NOTICE, "status"),
     IDENTITY_CREATED("An identity was created", AuditSeverity.NOTICE, "name"),
     USER_OFFBOARDED("A person was offboarded", AuditSeverity.WARNING, "credentials", "tokens", "applications",
             "manualRevocations"),
@@ -54,6 +54,18 @@ public enum AuditAction {
     SCIM_GROUP_DELETED("The identity provider deleted a group over SCIM", AuditSeverity.INFO, "name"),
     SESSIONS_ENDED("An admin ended a person's browser and CLI sessions", AuditSeverity.WARNING, "browserSessions",
             "cliSessions"),
+
+    // ---- teams ----
+    TEAM_SETTINGS_CHANGED("The rule for what makes a team was changed", AuditSeverity.NOTICE, "enabled", "claim",
+            "prefix"),
+    TEAM_CREATED("A team was created from a value the identity provider sent", AuditSeverity.NOTICE, "team", "value",
+            "source"),
+    TEAM_SCIM_LINKED("A global admin linked a team to a SCIM group, or it stopped following one (unlinked, or the "
+            + "group was deleted)", AuditSeverity.NOTICE, "team", "group", "linked"),
+    TEAM_MEMBERSHIP_CHANGED("A person joined or left a team, as the identity provider says", AuditSeverity.INFO, "team",
+            "change", "source"),
+    TEAM_ADMIN_ASSIGNED("A person was made a team admin", AuditSeverity.NOTICE, "team"),
+    TEAM_ADMIN_REMOVED("A person stopped being a team admin", AuditSeverity.NOTICE, "team", "reason"),
 
     // ---- leaks ----
     LEAK_CHECKED("A value was looked up as leaked", null, "credentialsMatched", "tokenMatched"),

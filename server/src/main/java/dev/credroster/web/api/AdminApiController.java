@@ -345,7 +345,9 @@ public class AdminApiController {
     @Get("/users")
     public List<UserDto> users(HttpRequest<?> request, Authentication authentication) {
         Principal admin = admin(request, authentication);
-        return organizations.allUsers(admin.org().id()).stream().filter(u -> u.type() != UserType.SYSTEM)
+        // People and identities. Teams have their own page, and system actors are never shown.
+        return organizations.allUsers(admin.org().id()).stream()
+                .filter(u -> u.type() == UserType.PERSON || u.type() == UserType.IDENTITY)
                 .map(u -> toDto(u, admin)).toList();
     }
 

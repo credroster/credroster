@@ -52,7 +52,7 @@ public class SourceAddressChanges implements ApplicationEventListener<SourceDest
                 continue;
             }
             boolean isPerson = person.computeIfAbsent(c.userId(),
-                    id -> users.findById(id).map(u -> !u.isIdentity() && u.isActive()).orElse(false));
+                    id -> users.findById(id).map(u -> u.isPerson() && u.isActive()).orElse(false));
             if (isPerson) {
                 byOwner.computeIfAbsent(c.userId(), k -> new ArrayList<>()).add(bySpec.get(c.specId()).name());
             }

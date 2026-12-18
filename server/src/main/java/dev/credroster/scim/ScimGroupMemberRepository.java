@@ -13,6 +13,8 @@ public interface ScimGroupMemberRepository extends CrudRepository<ScimGroupMembe
 
     List<ScimGroupMember> findByGroupIdIn(Collection<UUID> groupIds);
 
+    List<ScimGroupMember> findByUserId(UUID userId);
+
     void deleteByGroupId(UUID groupId);
 
     void deleteByUserId(UUID userId);
