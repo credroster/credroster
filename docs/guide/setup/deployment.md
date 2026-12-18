@@ -20,8 +20,16 @@ and OpenBao it points at do, and both must be backed up (see [Backup and restore
 
 ## The image
 
-Every merge to `main` publishes the image to `ghcr.io/credroster/credroster` (tags `latest` and the commit
-SHA), and every version tag publishes that version. Each image is signed and has a build provenance attestation and an
+The image is published to `ghcr.io/credroster/credroster` with these tags:
+
+| Tag | Points at |
+|---|---|
+| `latest` | The newest release. Prerelease tags (`v1.2.0-rc.1`) do not move it. |
+| `0.1.0`, `v0.1.0` | That release, with and without the `v`. |
+| `main` | The newest merge to `main`, not released. |
+| Commit SHA | The build of that commit. |
+
+Each image is signed and has a build provenance attestation and an
 SBOM, made by the image workflow with its GitHub identity (Sigstore; there is no key to download). Check an image
 before you run it:
 
