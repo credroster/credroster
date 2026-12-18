@@ -27,7 +27,11 @@ public final class ApiDtos {
     // ---- inside the organization ----
 
     @Serdeable
-    public record ActingAs(String id, String name) {
+    /**
+     * Who the page acts as. {@code kind} is IDENTITY or TEAM; {@code canManage} says whether the signed-in person may add,
+     * rotate and revoke its values (a team's members only read them).
+     */
+    public record ActingAs(String id, String name, String kind, boolean canManage) {
     }
 
     /** A team the signed-in person is in, for the navigation and the credentials page. */

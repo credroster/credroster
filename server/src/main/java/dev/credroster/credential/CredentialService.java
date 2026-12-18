@@ -76,8 +76,11 @@ public class CredentialService {
      */
     public Credential submit(Principal principal, @Nullable UUID subjectId, UUID specId, SecretValue value) {
         OrganizationUser subject = access.subject(principal, subjectId);
+        if (!access.canManageValues(principal, subject)) {
+            throw CredrosterException.forbidden("only the team's admins can add its credentials");
+        }
         if (!subject.isActive()) {
-            throw CredrosterException.forbidden("user is deactivated");
+            throw CredrosterException.forbidden(subject.isTeam() ? "the team is deactivated" : "user is deactivated");
         }
         if (value.reveal().isBlank()) {
             throw CredrosterException.invalid("credential value is required");
@@ -120,18 +123,21 @@ public class CredentialService {
         Credential credential = credentials.findByIdAndOrganizationId(credentialId, principal.org().id())
                 .orElseThrow(() -> CredrosterException.notFound("credential"));
         OrganizationUser owner = owner(credential);
-        if (!access.canManageValues(principal, owner) && !principal.admin()) {
+        if (!access.canReadValues(principal, owner) && !principal.admin()) {
             throw CredrosterException.notFound("credential");
         }
         return credential;
     }
 
-    /** Returns the value to the owner (or, for identities, any organization admin). Every read is audited. */
+    /**
+     * Returns the value to the owner (for identities, any organization admin; for a team, its members and any
+     * organization admin). Every read is audited.
+     */
     public SecretValue reveal(Principal principal, UUID credentialId) {
         Credential credential = credentials.findByIdAndOrganizationId(credentialId, principal.org().id())
                 .orElseThrow(() -> CredrosterException.notFound("credential"));
         OrganizationUser owner = owner(credential);
-        if (!access.canManageValues(principal, owner)) {
+        if (!access.canReadValues(principal, owner)) {
             audit.record(AuditEvent.of(principal.org().id(), AuditAction.CREDENTIAL_READ_REFUSED)
                     .actor(principal.user().id()).subject(owner.id()).target("credential", credential.id())
                     .with("via", "reveal").with("reason", "only the owner may see the value")
@@ -147,13 +153,16 @@ public class CredentialService {
     /**
      * Revokes in Credroster: the credential stops being served and its value is deleted. If the source supports
      * revocation it is also revoked there (best effort); the outcome is recorded on the credential.
-     * Owners and organization admins may revoke.
+     * Owners, organization admins and, for a team's, its team admins may revoke.
      */
     public Credential revoke(Principal principal, UUID credentialId) {
         Credential credential = credentials.findByIdAndOrganizationId(credentialId, principal.org().id())
                 .orElseThrow(() -> CredrosterException.notFound("credential"));
         OrganizationUser owner = owner(credential);
-        if (!principal.admin() && !owner.id().equals(principal.user().id())) {
+        if (!access.canRevoke(principal, owner)) {
+            if (access.canReadValues(principal, owner)) {
+                throw CredrosterException.forbidden("only the team's admins can revoke its credentials");
+            }
             throw CredrosterException.notFound("credential");
         }
         if (credential.state() == CredentialState.REVOKED) {
@@ -220,14 +229,14 @@ public class CredentialService {
                 spec.source())));
     }
 
-    /** The newest ACTIVE credential of a user for a spec, with its value. Used by the machine API. */
+    /** The newest ACTIVE credential of a user (or team) for a spec, with its value. Used by the machine API. */
     public Optional<ServedCredential> serve(Organization org, UUID userId, UUID specId) {
         return credentials.findByUserIdAndSpecIdAndStateOrderByCreatedAtDesc(userId, specId, CredentialState.ACTIVE)
                 .stream().filter(c -> c.organizationId().equals(org.id()) && c.valueReference() != null).findFirst()
                 .map(c -> new ServedCredential(c, readValue(org, c)));
     }
 
-    /** The specs a person or identity holds an active, stored value for (what their CLI session may read). */
+    /** The specs a person, identity or team holds an active, stored value for (what a CLI session may read). */
     public java.util.Set<UUID> heldSpecIds(UUID organizationId, UUID userId) {
         return credentials.findByOrganizationIdAndUserIdOrderByCreatedAtDesc(organizationId, userId).stream()
                 .filter(c -> c.state() == CredentialState.ACTIVE && c.valueReference() != null)

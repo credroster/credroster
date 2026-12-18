@@ -15,6 +15,10 @@ export interface Session {
 export interface ActingAs {
   id: string;
   name: string;
+  /** IDENTITY or TEAM. */
+  kind: 'IDENTITY' | 'TEAM';
+  /** Whether the signed-in person may add, rotate and revoke its values (a team's members only read them). */
+  canManage: boolean;
 }
 
 /** A team the signed-in person is in, as the identity provider says for this session. */
