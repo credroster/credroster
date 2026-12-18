@@ -52,6 +52,8 @@ public enum AuditAction {
     SCIM_GROUP_CREATED("The identity provider created a group over SCIM", AuditSeverity.INFO, "name", "members"),
     SCIM_GROUP_UPDATED("The identity provider changed a group over SCIM", AuditSeverity.INFO, "name", "members"),
     SCIM_GROUP_DELETED("The identity provider deleted a group over SCIM", AuditSeverity.INFO, "name"),
+    SESSIONS_ENDED("An admin ended a person's browser and CLI sessions", AuditSeverity.WARNING, "browserSessions",
+            "cliSessions"),
 
     // ---- leaks ----
     LEAK_CHECKED("A value was looked up as leaked", null, "credentialsMatched", "tokenMatched"),

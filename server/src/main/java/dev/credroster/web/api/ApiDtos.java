@@ -218,7 +218,7 @@ public final class ApiDtos {
 
     @Serdeable
     public record UserDto(String id, String name, @Nullable String email, String type, String status, boolean active,
-                          boolean identity, boolean admin) {
+                          boolean identity, boolean admin, boolean you) {
     }
 
     @Serdeable

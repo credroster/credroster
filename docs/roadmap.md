@@ -12,7 +12,7 @@ What is built and what is next. Credroster is an early, working product for one 
 | Reading credentials | Exchange tokens, and workload identity: CI jobs, pods and agents read with their own OIDC token. |
 | CLI | `login` (in the browser or with a token), `ls`, `get`, `env`, `run`, `inject`, with log masking in CI. Releases are signed and have build provenance. In [credroster-cli](https://github.com/credroster/credroster-cli). |
 | CI integrations | The GitHub Action, the Buildkite plugin and the GitLab template. Tested against stand-ins only, not yet on real runners. |
-| Offboarding and leaks | Who depends on what, revoke at the source, one-action offboarding, SCIM, leak response. |
+| Offboarding and leaks | Who depends on what, revoke at the source, one-action offboarding, ending a person's sessions, SCIM, leak response. |
 | Governance | Notifications, access reviews, the audit log with export, SIEM streaming and retention. |
 | Automation | The versioned admin API and the [Terraform provider](https://registry.terraform.io/providers/credroster/credroster/latest), on the Terraform Registry with signed releases. |
 | Deployment | The container image (signed, with build provenance and an SBOM), health checks, backup and restore guidance. One instance. |

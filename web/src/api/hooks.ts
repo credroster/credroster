@@ -311,6 +311,14 @@ export function useRevokeCliSession() {
   });
 }
 
+/** Ends a person's browser and CLI sessions without deactivating them. */
+export function useEndSessions() {
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api.post<{ browserSessions: number; cliSessions: number }>(`/api/admin/users/${userId}/end-sessions`),
+  });
+}
+
 // ---- administration ----
 
 export function useSources() {

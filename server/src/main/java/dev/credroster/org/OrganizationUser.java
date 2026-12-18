@@ -22,6 +22,10 @@ public record OrganizationUser(
         return type == UserType.IDENTITY;
     }
 
+    public boolean isPerson() {
+        return type == UserType.PERSON;
+    }
+
     public boolean isActive() {
         return status == UserStatus.ACTIVE;
     }
