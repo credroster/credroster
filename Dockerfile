@@ -5,7 +5,7 @@
 # The image is built for linux/amd64 and linux/arm64. The web app and the jar are the same on every platform, so stages
 # 1 and 2 run once on the build machine's own platform ($BUILDPLATFORM); only stage 3 is per platform.
 # 1. Web app (Vite, pnpm). Gradle ships web/dist inside the jar.
-FROM --platform=$BUILDPLATFORM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS web
+FROM --platform=$BUILDPLATFORM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS web
 RUN npm install -g pnpm@12.21.0   # the version in web/package.json's packageManager
 WORKDIR /build/web
 COPY web/package.json web/pnpm-lock.yaml ./
