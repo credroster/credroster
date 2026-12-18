@@ -360,7 +360,13 @@ function SectionHeader({ title, description, onEdit }: { title: string; descript
           {description}
         </Text>
       </div>
-      <Button variant="default" leftSection={<IconPencil size={16} />} onClick={onEdit} aria-label={`Edit ${title}`}>
+      <Button
+        variant="default"
+        leftSection={<IconPencil size={16} />}
+        onClick={onEdit}
+        aria-label={`Edit ${title}`}
+        style={{ flexShrink: 0 }}
+      >
         Edit
       </Button>
     </Group>
