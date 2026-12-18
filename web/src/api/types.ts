@@ -29,6 +29,54 @@ export interface ContextTeam {
   teamAdmin: boolean;
 }
 
+/** What makes a team: a claim (null: the group claims) and a prefix (null: every value). */
+export interface TeamRule {
+  enabled: boolean;
+  claim: string | null;
+  prefix: string | null;
+}
+
+/** Someone Credroster last saw in a team, or one of its team admins. */
+export interface TeamPerson {
+  id: string;
+  name: string;
+  email: string | null;
+  /** SIGN_IN or SCIM for members; empty for the team admins list. */
+  source: string;
+  /** When last seen; for a team admin, when assigned. */
+  seenAt: string;
+  teamAdmin: boolean;
+}
+
+export interface Team {
+  id: string;
+  key: string;
+  name: string;
+  /** The identity provider's value the rule matched. */
+  value: string;
+  status: 'ACTIVE' | 'DEACTIVATED';
+  active: boolean;
+  /** SCIM when the team follows a SCIM group, otherwise SIGN_IN. */
+  source: 'SCIM' | 'SIGN_IN';
+  member: boolean;
+  teamAdmin: boolean;
+  admins: TeamPerson[];
+  seenMembers: number;
+  createdAt: string;
+  /** The name of the SCIM group the team follows, if any. */
+  scimGroup: string | null;
+  /** For global admins: SCIM groups with the team's name that it could follow (a global admin links one). */
+  scimCandidates: ScimCandidate[];
+}
+
+/** A SCIM group with a team's name: its identity provider id and member count tell duplicates apart. */
+export interface ScimCandidate {
+  id: string;
+  name: string;
+  externalId: string | null;
+  members: number;
+}
+
 export interface Context {
   orgName: string;
   orgCode: string;

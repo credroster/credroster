@@ -81,9 +81,12 @@ function groupBySpec(rows: Credential[]): CredentialGroup[] {
     .sort((a, b) => a.specName.localeCompare(b.specName));
 }
 
-/** The credentials of the person, or of the identity an admin is acting as. {@code embedded} drops the page title. */
+/**
+ * The credentials of the person, of the identity an admin is acting as, or of a team. {@code embedded} drops the page
+ * title. A team's members see its values read-only: only its team admins (and admins) add, rotate and revoke them.
+ */
 export function CredentialsPage({ embedded = false }: { embedded?: boolean }) {
-  const { as } = useOrg();
+  const { as, canManage = true } = useOrg();
   const query = useCredentials(as);
   // The identity page (embedded) hides per-credential usage, so there is no need to fetch it there.
   const usage = useCredentialUsage(as, !embedded);
@@ -94,18 +97,22 @@ export function CredentialsPage({ embedded = false }: { embedded?: boolean }) {
   return (
     <>
       {embedded ? (
-        <Group justify="flex-end" mb="md">
-          <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding('')}>
-            Add credential
-          </Button>
-        </Group>
+        canManage && (
+          <Group justify="flex-end" mb="md">
+            <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding('')}>
+              Add credential
+            </Button>
+          </Group>
+        )
       ) : (
         <PageHeader
           title="Credentials"
           action={
-            <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding('')}>
-              Add credential
-            </Button>
+            canManage && (
+              <Button leftSection={<IconPlus size={16} />} onClick={() => setAdding('')}>
+                Add credential
+              </Button>
+            )
           }
         />
       )}
@@ -124,6 +131,7 @@ export function CredentialsPage({ embedded = false }: { embedded?: boolean }) {
                   // On an identity's page the readers all act as the identity and are listed under Access, so the
                   // per-credential "Used by" would only repeat that; show it on the person's own credentials page.
                   showUsage={!embedded}
+                  canManage={canManage}
                   onAddValue={() => setAdding(group.specId)}
                 />
               ))}
@@ -149,11 +157,13 @@ function CredentialItem({
   group,
   dependents,
   showUsage,
+  canManage,
   onAddValue,
 }: {
   group: CredentialGroup;
   dependents: Dependent[];
   showUsage: boolean;
+  canManage: boolean;
   onAddValue: () => void;
 }) {
   const shown = group.current ?? group.values[0]!;
@@ -212,9 +222,11 @@ function CredentialItem({
               ? 'Applications get the current value. A new value replaces it once it passes its check.'
               : 'No value has passed its check yet.'}
           </Text>
-          <Button size="compact-sm" variant="default" leftSection={<IconPlus size={14} />} onClick={onAddValue}>
-            Add new value
-          </Button>
+          {canManage && (
+            <Button size="compact-sm" variant="default" leftSection={<IconPlus size={14} />} onClick={onAddValue}>
+              Add new value
+            </Button>
+          )}
         </Group>
         {showUsage && (
           <>
@@ -241,7 +253,7 @@ function CredentialItem({
             </Table.Thead>
             <Table.Tbody>
               {group.values.map((value) => (
-                <ValueRow key={value.id} value={value} current={value.id === group.current?.id} />
+                <ValueRow key={value.id} value={value} current={value.id === group.current?.id} canManage={canManage} />
               ))}
             </Table.Tbody>
           </Table>
@@ -251,7 +263,15 @@ function CredentialItem({
   );
 }
 
-function ValueRow({ value: credential, current }: { value: Credential; current: boolean }) {
+function ValueRow({
+  value: credential,
+  current,
+  canManage,
+}: {
+  value: Credential;
+  current: boolean;
+  canManage: boolean;
+}) {
   const { as } = useOrg();
   const reveal = useRevealCredential();
   const revoke = useRevokeCredential(as);
@@ -330,7 +350,7 @@ function ValueRow({ value: credential, current }: { value: Credential; current: 
               Reveal
             </Button>
           )}
-          {credential.revocable && (
+          {credential.revocable && canManage && (
             <Button size="compact-sm" color="red" variant="light" onClick={() => setConfirming(true)}>
               Revoke
             </Button>
@@ -475,7 +495,7 @@ function AddCredentialForm({ presetSpecId, onDone }: { presetSpecId: string | nu
  * an admin, for an identity) can agree to send it there: an admin who changed the address cannot.
  */
 function HeldAddress({ credential }: { credential: Credential }) {
-  const { as } = useOrg();
+  const { as, canManage = true } = useOrg();
   const confirm = useConfirmDestination(as);
   const [asking, setAsking] = useState(false);
   const where = credential.destinationHosts.length
@@ -491,9 +511,15 @@ function HeldAddress({ credential }: { credential: Credential }) {
         Confirm only if you expected this change. If you did not, ask your admins first: whoever controls that address
         receives the value.
       </Text>
-      <Button size="compact-sm" mt="sm" onClick={() => setAsking(true)}>
-        Confirm the new address
-      </Button>
+      {canManage ? (
+        <Button size="compact-sm" mt="sm" onClick={() => setAsking(true)}>
+          Confirm the new address
+        </Button>
+      ) : (
+        <Text size="sm" mt={4} c="dimmed">
+          One of the team&apos;s admins confirms it.
+        </Text>
+      )}
       <ConfirmModal
         opened={asking}
         title={`Send it to ${where}?`}
