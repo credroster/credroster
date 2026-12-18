@@ -256,8 +256,8 @@ function UserRow({ user }: { user: User }) {
           }
         >
           They are signed out of the web app and their CLI sessions stop. Nothing else changes: the next time they sign
-          in, Credroster reads their groups and teams from the identity provider again. Use this after removing someone
-          from a group when the identity provider does not use SCIM.
+          in, Credroster reads their groups from the identity provider again. Use this after removing someone from a
+          group when the identity provider does not use SCIM.
         </ConfirmModal>
       </Table.Td>
     </Table.Tr>

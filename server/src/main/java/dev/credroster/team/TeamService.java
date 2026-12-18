@@ -10,6 +10,10 @@ import dev.credroster.org.OrganizationUserRepository;
 import dev.credroster.org.Principal;
 import dev.credroster.org.UserStatus;
 import dev.credroster.org.UserType;
+import dev.credroster.scim.ScimGroup;
+import dev.credroster.scim.ScimGroupMember;
+import dev.credroster.scim.ScimGroupMemberRepository;
+import dev.credroster.scim.ScimGroupRepository;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.transaction.annotation.Transactional;
 import jakarta.inject.Singleton;
@@ -43,10 +47,15 @@ public class TeamService {
     private final OrganizationService organizations;
     private final AuditService audit;
     private final Clock clock;
+    private final ScimGroupRepository scimGroups;
+    private final ScimGroupMemberRepository scimMembers;
 
     public TeamService(TeamRepository teams, TeamAdminRepository admins, TeamMemberSeenRepository seen,
                        TeamSettingsRepository settings, TeamMembership membership, OrganizationUserRepository users,
-                       OrganizationService organizations, AuditService audit, Clock clock) {
+                       OrganizationService organizations, AuditService audit, Clock clock,
+                       ScimGroupRepository scimGroups, ScimGroupMemberRepository scimMembers) {
+        this.scimGroups = scimGroups;
+        this.scimMembers = scimMembers;
         this.teams = teams;
         this.admins = admins;
         this.seen = seen;
@@ -58,9 +67,16 @@ public class TeamService {
         this.clock = clock;
     }
 
-    /** A team with what the caller may know about it. */
+    /**
+     * A team with what the caller may know about it. {@code scimGroup} is the name of the SCIM group it follows, if any;
+     * {@code scimCandidates}, for global admins only, are the SCIM groups with the team's name that it could follow.
+     */
     public record View(Team team, OrganizationUser owner, boolean member, boolean teamAdmin, List<Person> admins,
-                       int seenMembers) {
+                       int seenMembers, @Nullable String scimGroup, List<ScimCandidate> scimCandidates) {
+    }
+
+    /** A SCIM group a global admin can link a team to: its name, the identity provider's id for it, how many members. */
+    public record ScimCandidate(UUID id, String name, @Nullable String externalId, int members) {
     }
 
     /** A person last seen in a team, and whether they are its team admin. */
@@ -104,10 +120,11 @@ public class TeamService {
     public List<View> list(Principal principal) {
         Map<UUID, OrganizationUser> owners = users.findByOrganizationIdAndTypeOrderByName(principal.org().id(),
                 UserType.TEAM).stream().collect(Collectors.toMap(OrganizationUser::id, Function.identity()));
+        List<ScimGroup> groups = scimGroupsFor(principal);
         return teams.findByOrganizationId(principal.org().id()).stream()
                 .filter(t -> principal.admin() || principal.teams().isMember(t.userId()))
                 .filter(t -> owners.containsKey(t.userId()))
-                .map(t -> view(principal, t, owners.get(t.userId())))
+                .map(t -> view(principal, t, owners.get(t.userId()), groups))
                 .sorted(Comparator.comparing((View v) -> v.owner().name(), String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
@@ -179,6 +196,52 @@ public class TeamService {
         return view(admin, team, owner(team));
     }
 
+    /**
+     * A global admin links the team to a SCIM group with its name (SCIM then alone decides its members), or, with no
+     * group, unlinks it (it goes back to the sign-in claims). SCIM never links a team by itself: see
+     * {@link TeamMembership#scimGroupChanged}.
+     */
+    @Transactional
+    public View followScim(Principal admin, UUID teamId, @Nullable UUID groupId) {
+        admin.requireAdmin();
+        Team team = existing(admin, teamId);
+        UUID orgId = admin.org().id();
+        if (groupId == null) {
+            if (team.followsScim()) {
+                String name = scimGroups.findById(team.scimGroupId()).map(ScimGroup::displayName).orElse("");
+                team = teams.update(team.linkedTo(null));
+                audit.record(AuditEvent.of(orgId, AuditAction.TEAM_SCIM_LINKED).actor(admin.user().id())
+                        .subject(team.userId()).target("team", team.userId()).with("team", team.key())
+                        .with("group", name).with("linked", false).detail(team.key() + " no longer follows " + name));
+            }
+            return view(admin, team, owner(team));
+        }
+        if (groupId.equals(team.scimGroupId())) {
+            return view(admin, team, owner(team));
+        }
+        if (team.followsScim()) {
+            throw CredrosterException.conflict("The team already follows a SCIM group. Stop following it first.");
+        }
+        ScimGroup group = scimGroups.findByIdAndOrganizationId(groupId, orgId)
+                .orElseThrow(() -> CredrosterException.notFound("SCIM group"));
+        if (!team.claimValue().equals(TeamRule.normalize(group.displayName()))) {
+            throw CredrosterException.invalid("The SCIM group " + group.displayName() + " is not named "
+                    + team.claimValue() + ".");
+        }
+        if (teams.findByScimGroupId(groupId).isPresent()) {
+            throw CredrosterException.conflict("Another team follows the SCIM group " + group.displayName() + ".");
+        }
+        team = teams.update(team.linkedTo(groupId));
+        audit.record(AuditEvent.of(orgId, AuditAction.TEAM_SCIM_LINKED).actor(admin.user().id())
+                .subject(team.userId()).target("team", team.userId()).with("team", team.key())
+                .with("group", group.displayName()).with("linked", true)
+                .detail(team.key() + " follows " + group.displayName()));
+        List<UUID> members = scimMembers.findByGroupIdIn(List.of(groupId)).stream().map(ScimGroupMember::userId)
+                .toList();
+        membership.recordScim(orgId, team, members, admin.user().id());
+        return view(admin, team, owner(team));
+    }
+
     /** The team by its key, if it exists and is active. Used by the machine API's {@code ?team=}. */
     public Optional<Team> activeByKey(UUID organizationId, String key) {
         return teams.findByOrganizationIdAndKey(organizationId, key)
@@ -190,13 +253,31 @@ public class TeamService {
     }
 
     private View view(Principal principal, Team team, OrganizationUser owner) {
+        return view(principal, team, owner, scimGroupsFor(principal));
+    }
+
+    private View view(Principal principal, Team team, OrganizationUser owner, List<ScimGroup> groups) {
+        String followed = team.followsScim()
+                ? scimGroups.findById(team.scimGroupId()).map(ScimGroup::displayName).orElse(null) : null;
+        List<ScimCandidate> candidates = !principal.admin() || team.followsScim() ? List.of() : groups.stream()
+                .filter(g -> team.claimValue().equals(TeamRule.normalize(g.displayName())))
+                .filter(g -> teams.findByScimGroupId(g.id()).isEmpty())
+                .map(g -> new ScimCandidate(g.id(), g.displayName(), g.externalId(),
+                        scimMembers.findByGroupIdIn(List.of(g.id())).size()))
+                .toList();
         List<Person> teamAdmins = admins.findByTeamId(team.userId()).stream()
                 .flatMap(a -> users.findById(a.userId()).stream()
                         .map(u -> new Person(u, "", a.assignedAt(), true)))
                 .sorted(Comparator.comparing((Person p) -> p.user().name(), String.CASE_INSENSITIVE_ORDER))
                 .toList();
         return new View(team, owner, principal.teams().isMember(team.userId()),
-                principal.teams().isAdmin(team.userId()), teamAdmins, seen.findByTeamId(team.userId()).size());
+                principal.teams().isAdmin(team.userId()), teamAdmins, seen.findByTeamId(team.userId()).size(),
+                followed, candidates);
+    }
+
+    /** The organization's SCIM groups, which only global admins see (as candidates to link). */
+    private List<ScimGroup> scimGroupsFor(Principal principal) {
+        return principal.admin() ? scimGroups.findByOrganizationIdOrderByDisplayName(principal.org().id()) : List.of();
     }
 
     private Team visible(Principal principal, UUID teamId) {

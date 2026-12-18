@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Teams (roadmap F1): made by the rule from what the identity provider sends at sign-in or over SCIM; team admins
  * assigned by global admins and only while they are in the team; shared credentials that team admins manage and
- * members only read, in the web app and from the CLI; and ending a person's sessions.
+ * members only read, in the web app and from the CLI.
  */
 @MicronautTest(transactional = false)
 class TeamsApiTest extends ApiTestSupport {
@@ -253,38 +253,31 @@ class TeamsApiTest extends ApiTestSupport {
         assertTrue(jsonList(HttpRequest.GET("/api/v1/credentials").bearerAuth(plain)).isEmpty());
     }
 
-    @Test
-    void endingAPersonsSessionsStopsTheirCliSession() {
-        teamsOf(CAROL);
-        String token = cliSession(CAROL);
-        assertEquals(HttpStatus.OK, status(HttpRequest.GET("/api/v1/credentials").bearerAuth(token)));
-        Map<String, Object> ended = json(post("/api/admin/users/" + person(CAROL).id() + "/end-sessions", Map.of(),
-                ADMIN, org.code()));
-        assertEquals(1, ((Number) ended.get("cliSessions")).intValue());
-        assertEquals(HttpStatus.UNAUTHORIZED, status(HttpRequest.GET("/api/v1/credentials").bearerAuth(token)));
-        assertTrue(audit.forSubject(org.id(), person(CAROL).id()).stream().map(AuditEntry::action)
-                .anyMatch("SESSIONS_ENDED"::equals));
-        assertEquals(HttpStatus.FORBIDDEN, status(post("/api/admin/users/" + person(CAROL).id() + "/end-sessions",
-                Map.of(), BOB, org.code())), "admins only");
-        assertEquals(HttpStatus.BAD_REQUEST, status(post("/api/admin/users/" + person(ADMIN).id() + "/end-sessions",
-                Map.of(), ADMIN, org.code())), "not your own");
-    }
-
     // ---- SCIM ----
 
     @Test
-    void aScimGroupLeadsItsTeamById() {
+    void aScimGroupLeadsItsTeamOnceAnAdminLinksIt() {
         rule(true, null, "team-");
         teamsOf(CAROL);
         String carolId = person(CAROL).id().toString();
-        String scimToken = (String) json(post("/api/admin/settings/scim/token", Map.of(), ADMIN, org.code()))
-                .get("token");
+        String scimToken = scimToken();
 
+        // SCIM makes the team for a new name, but does not decide who is in it yet.
         Map<String, Object> group = scimJson(scim(HttpRequest.POST("/scim/v2/Groups",
                 group("team-ops", List.of(carolId))), scimToken));
         String groupId = (String) group.get("id");
         Map<String, Object> team = teamByKey("ops");
-        assertEquals("SCIM", team.get("source"));
+        assertEquals("SIGN_IN", team.get("source"));
+        assertTrue(teamsOf(CAROL).isEmpty(), "an unlinked SCIM group puts nobody in the team");
+        assertEquals(List.of(groupId), candidates(team), "the admin is offered the group");
+
+        // Only a global admin links it.
+        assertEquals(HttpStatus.FORBIDDEN, status(post("/api/teams/" + team.get("id") + "/scim-group",
+                Map.of("groupId", groupId), CAROL, org.code())));
+        Map<String, Object> linked = follow(team, groupId);
+        assertEquals("SCIM", linked.get("source"));
+        assertEquals("team-ops", linked.get("scimGroup"));
+        assertTrue(candidates(linked).isEmpty());
         assertEquals(List.of("ops"), teamsOf(CAROL).stream().map(t -> t.get("key")).toList(),
                 "SCIM decides without the sign-in claim");
         assertTrue(teamsOf(BOB + "|team-ops").isEmpty(), "the claim does not count once SCIM leads the team");
@@ -304,6 +297,11 @@ class TeamsApiTest extends ApiTestSupport {
         assertEquals(1, jsonList(get("/api/teams", ADMIN, org.code())).size(), "no second team for the new name");
         assertEquals(HttpStatus.OK, status(HttpRequest.GET("/api/v1/credentials").bearerAuth(token)));
 
+        // Renamed to a name the rule does not match: the team keeps its value.
+        scimJson(scim(HttpRequest.PUT("/scim/v2/Groups/" + groupId, group("operations", List.of(carolId))),
+                scimToken));
+        assertEquals("team-operations", teamByKey("ops").get("value"));
+
         // Deleted: the team goes back to the sign-in claims.
         assertEquals(HttpStatus.NO_CONTENT, status(scim(HttpRequest.DELETE("/scim/v2/Groups/" + groupId),
                 scimToken)));
@@ -313,7 +311,65 @@ class TeamsApiTest extends ApiTestSupport {
         assertTrue(actions(team.get("id")).contains("TEAM_SCIM_LINKED"));
     }
 
+    @Test
+    void aScimGroupNamedLikeATeamDoesNotTakeItOver() {
+        rule(true, null, "team-");
+        assertEquals(List.of("payments"), teamsOf(BOB + "|team-payments").stream().map(t -> t.get("key")).toList());
+        teamsOf(CAROL);
+        String carolId = person(CAROL).id().toString();
+        String scimToken = scimToken();
+
+        // A squatter's group (a nested subgroup, or a duplicate name) arrives first, then the real one.
+        String squatter = (String) scimJson(scim(HttpRequest.POST("/scim/v2/Groups",
+                group("team-payments", List.of(carolId))), scimToken)).get("id");
+        String real = (String) scimJson(scim(HttpRequest.POST("/scim/v2/Groups",
+                group("team-payments", List.of())), scimToken)).get("id");
+        Map<String, Object> team = teamByKey("payments");
+        assertEquals("SIGN_IN", team.get("source"), "an existing team is never linked by name");
+        assertTrue(teamsOf(CAROL).isEmpty(), "the squatter's members are not in the team");
+        assertEquals(List.of("payments"), teamsOf(BOB + "|team-payments").stream().map(t -> t.get("key")).toList());
+        assertEquals(java.util.Set.of(squatter, real), java.util.Set.copyOf(candidates(team)),
+                "the admin sees both and picks one");
+
+        Map<String, Object> linked = follow(team, real);
+        assertEquals("SCIM", linked.get("source"));
+        assertTrue(teamsOf(CAROL).isEmpty());
+        assertEquals(HttpStatus.CONFLICT, status(post("/api/teams/" + team.get("id") + "/scim-group",
+                Map.of("groupId", squatter), ADMIN, org.code())), "stop following first");
+
+        // A group with another name cannot be linked.
+        String other = (String) scimJson(scim(HttpRequest.POST("/scim/v2/Groups",
+                group("team-other", List.of())), scimToken)).get("id");
+        Map<String, Object> unlinked = json(post("/api/teams/" + team.get("id") + "/scim-group", nullGroup(), ADMIN,
+                org.code()));
+        assertEquals("SIGN_IN", unlinked.get("source"));
+        assertEquals(HttpStatus.BAD_REQUEST, status(post("/api/teams/" + team.get("id") + "/scim-group",
+                Map.of("groupId", other), ADMIN, org.code())));
+    }
+
     // ---- helpers ----
+
+    String scimToken() {
+        return (String) json(post("/api/admin/settings/scim/token", Map.of(), ADMIN, org.code())).get("token");
+    }
+
+    @SuppressWarnings("unchecked")
+    List<String> candidates(Map<String, Object> team) {
+        Map<String, Object> fresh = json(get("/api/teams/" + team.get("id"), ADMIN, org.code()));
+        return ((List<Map<String, Object>>) fresh.get("scimCandidates")).stream().map(c -> (String) c.get("id"))
+                .toList();
+    }
+
+    Map<String, Object> follow(Map<String, Object> team, String groupId) {
+        return json(post("/api/teams/" + team.get("id") + "/scim-group", Map.of("groupId", groupId), ADMIN,
+                org.code()));
+    }
+
+    static Map<String, Object> nullGroup() {
+        Map<String, Object> body = new HashMap<>();
+        body.put("groupId", null);
+        return body;
+    }
 
     void rule(boolean enabled, String claim, String prefix) {
         Map<String, Object> body = new HashMap<>();

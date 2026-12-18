@@ -12,7 +12,8 @@ person's sessions. SCIM-led teams are covered by the automated tests (`TeamsApiT
 - [09-provider-api-key](../09-provider-api-key/README.md) setup: the `local-api` spec and its stand-in service, which
   accepts `good-team-1`, `good-team-2` and `good-alice-1`.
 - In Keycloak, create the groups `team-payments` and `team-ops`. Add alice to both, and bob to `team-payments`. Check
-  that the `credroster-service` client has a **Group Membership** mapper (claim `groups`, ID token on, full path off).
+  that the `credroster-service` client has a **Group Membership** mapper (claim `groups`, ID token on, full path on,
+  as `mise run keycloak-setup` sets it).
 - Allow bob in: clear **Email domain** under **Site settings → General** if it is set.
 - Build the CLI as in [22-cli](../22-cli/README.md) setup, with `CREDROSTER_CONFIG=/tmp/credroster-login.json`.
 

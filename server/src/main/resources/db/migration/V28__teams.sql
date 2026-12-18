@@ -60,7 +60,3 @@ create table team_member_seen
 );
 
 create index team_member_seen_user on team_member_seen (user_id);
-
--- A CLI session keeps the team values of the browser session that approved it: it has no claims of its own.
-alter table cli_login add column team_claims jsonb not null default '[]';
-alter table cli_session add column team_claims jsonb not null default '[]';

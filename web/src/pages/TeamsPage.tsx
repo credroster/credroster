@@ -66,7 +66,15 @@ export function TeamsPage() {
                         </Text>
                       </Table.Td>
                       <Table.Td>
-                        <Text size="sm">{team.source === 'SCIM' ? 'SCIM group' : 'sign-in'}</Text>
+                        <Text size="sm">
+                          {team.source === 'SCIM' ? 'SCIM group' : 'sign-in'}
+                          {team.scimCandidates.length > 0 && (
+                            <Text span size="sm" c="blue">
+                              {' '}
+                              · SCIM group to confirm
+                            </Text>
+                          )}
+                        </Text>
                         <Text size="xs" c="dimmed">
                           {team.value}
                         </Text>

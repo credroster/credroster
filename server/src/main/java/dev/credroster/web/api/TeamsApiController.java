@@ -53,11 +53,24 @@ public class TeamsApiController {
                                 boolean teamAdmin) {
     }
 
-    /** {@code source}: SCIM when the team follows a SCIM group, otherwise SIGN_IN (the sign-in claims). */
+    /**
+     * {@code source}: SCIM when the team follows a SCIM group ({@code scimGroup}, its name), otherwise SIGN_IN (the
+     * sign-in claims). {@code scimCandidates}: for global admins, the SCIM groups with the team's name it could follow.
+     */
     @Serdeable
     public record TeamDto(String id, String key, String name, String value, String status, boolean active,
                           String source, boolean member, boolean teamAdmin, List<TeamPersonDto> admins,
-                          int seenMembers, Instant createdAt) {
+                          int seenMembers, Instant createdAt, @Nullable String scimGroup,
+                          List<ScimCandidateDto> scimCandidates) {
+    }
+
+    @Serdeable
+    public record ScimCandidateDto(String id, String name, @Nullable String externalId, int members) {
+    }
+
+    /** The SCIM group to follow; null to stop following one. */
+    @Serdeable
+    public record ScimGroupRequest(@Nullable String groupId) {
     }
 
     @Serdeable
@@ -129,6 +142,12 @@ public class TeamsApiController {
         return toDto(teams.removeAdmin(api.principal(request, authentication), id, userId));
     }
 
+    @Post("/teams/{id}/scim-group")
+    public TeamDto followScim(HttpRequest<?> request, Authentication authentication, @PathVariable UUID id,
+                              @Body ScimGroupRequest body) {
+        return toDto(teams.followScim(api.principal(request, authentication), id, ApiSupport.parse(body.groupId())));
+    }
+
     static TeamRuleDto toDto(TeamRule rule) {
         return new TeamRuleDto(rule.enabled(), rule.claim(), rule.prefix());
     }
@@ -137,7 +156,9 @@ public class TeamsApiController {
         return new TeamDto(v.team().userId().toString(), v.team().key(), v.owner().name(), v.team().claimValue(),
                 v.owner().status().name(), v.owner().isActive(), v.team().followsScim() ? "SCIM" : "SIGN_IN",
                 v.member(), v.teamAdmin(), v.admins().stream().map(TeamsApiController::toDto).toList(),
-                v.seenMembers(), v.team().createdAt());
+                v.seenMembers(), v.team().createdAt(), v.scimGroup(),
+                v.scimCandidates().stream().map(c -> new ScimCandidateDto(c.id().toString(), c.name(),
+                        c.externalId(), c.members())).toList());
     }
 
     static TeamPersonDto toDto(TeamService.Person p) {

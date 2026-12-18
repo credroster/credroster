@@ -366,6 +366,12 @@ export const useSetTeamStatus = () =>
     call.post<Team>(`/api/teams/${input.teamId}/status`, { status: input.status }),
   );
 
+/** A global admin links the team to a SCIM group with its name, or, with null, stops following one. */
+export const useFollowScimGroup = () =>
+  useTeamMutation((call, input: { teamId: string; groupId: string | null }) =>
+    call.post<Team>(`/api/teams/${input.teamId}/scim-group`, { groupId: input.groupId }),
+  );
+
 export function useTeamRule() {
   return useQuery({ queryKey: keys.teamRule(), queryFn: () => api.get<TeamRule>('/api/admin/settings/teams') });
 }

@@ -85,7 +85,7 @@ in the server log.
 | `SESSIONS_ENDED` | An admin ended a person's browser and CLI sessions | warning | `browserSessions`, `cliSessions` |
 | `TEAM_SETTINGS_CHANGED` | The rule for what makes a team was changed | notice | `enabled`, `claim`, `prefix` |
 | `TEAM_CREATED` | A team was created from a value the identity provider sent | notice | `team`, `value`, `source` |
-| `TEAM_SCIM_LINKED` | A team started or stopped following a SCIM group | notice | `team`, `group`, `linked` |
+| `TEAM_SCIM_LINKED` | A global admin linked a team to a SCIM group, or it stopped following one (unlinked, or the group was deleted) | notice | `team`, `group`, `linked` |
 | `TEAM_MEMBERSHIP_CHANGED` | A person joined or left a team, as the identity provider says | info | `team`, `change`, `source` |
 | `TEAM_ADMIN_ASSIGNED` | A person was made a team admin | notice | `team` |
 | `TEAM_ADMIN_REMOVED` | A person stopped being a team admin | notice | `team`, `reason` |

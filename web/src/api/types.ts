@@ -63,6 +63,18 @@ export interface Team {
   admins: TeamPerson[];
   seenMembers: number;
   createdAt: string;
+  /** The name of the SCIM group the team follows, if any. */
+  scimGroup: string | null;
+  /** For global admins: SCIM groups with the team's name that it could follow (a global admin links one). */
+  scimCandidates: ScimCandidate[];
+}
+
+/** A SCIM group with a team's name: its identity provider id and member count tell duplicates apart. */
+export interface ScimCandidate {
+  id: string;
+  name: string;
+  externalId: string | null;
+  members: number;
 }
 
 export interface Context {

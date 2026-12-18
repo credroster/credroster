@@ -45,6 +45,8 @@ const team = (over: Partial<Team> = {}): Team => ({
   admins: [bob],
   seenMembers: 2,
   createdAt: '2026-12-16T09:00:00Z',
+  scimGroup: null,
+  scimCandidates: [],
   ...over,
 });
 
@@ -78,6 +80,10 @@ function page(ctx: Context, t: Team) {
     'GET /api/credentials?as=t1': [credential],
     'GET /api/teams/t1/members': [bob, carol],
     'POST /api/teams/t1/admins': { status: 200, body: { ...t, admins: [bob, { ...carol, teamAdmin: true }] } },
+    'POST /api/teams/t1/scim-group': {
+      status: 200,
+      body: { ...t, source: 'SCIM', scimGroup: 'team-payments', scimCandidates: [] },
+    },
   });
   renderApp(
     <Routes>
@@ -129,5 +135,42 @@ describe('a team', () => {
     expect(
       within((await screen.findByText('Bob')).closest('tr')!).getByRole('button', { name: 'Remove team admin' }),
     ).toBeInTheDocument();
+  });
+
+  it('lets a global admin choose which SCIM group with its name it follows', async () => {
+    const candidates = [
+      { id: 'g1', name: 'team-payments', externalId: 'ext-real', members: 4 },
+      { id: 'g2', name: 'team-payments', externalId: 'ext-nested', members: 1 },
+    ];
+    const api = page(globalAdmin, team({ member: false, scimCandidates: candidates }));
+    expect(await screen.findByText("SCIM groups with this team's name")).toBeInTheDocument();
+    const follow = screen.getAllByRole('button', { name: 'Follow' });
+    expect(follow).toHaveLength(2);
+    await userEvent.click(follow[0]!);
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Follow' }));
+    expect(
+      api.calls.some(
+        (c) => c.key === 'POST /api/teams/t1/scim-group' && (c.body as { groupId: string }).groupId === 'g1',
+      ),
+    ).toBe(true);
+  });
+
+  it('lets a global admin stop following its SCIM group', async () => {
+    const api = page(globalAdmin, team({ member: false, source: 'SCIM', scimGroup: 'team-payments' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop following' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Stop following' }));
+    expect(
+      api.calls.some(
+        (c) => c.key === 'POST /api/teams/t1/scim-group' && (c.body as { groupId: null }).groupId === null,
+      ),
+    ).toBe(true);
+  });
+
+  it('does not offer members the SCIM groups', async () => {
+    page(member, team({ scimCandidates: [{ id: 'g1', name: 'team-payments', externalId: null, members: 4 }] }));
+    expect(await screen.findByRole('heading', { name: 'team-payments' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Follow' })).not.toBeInTheDocument();
   });
 });

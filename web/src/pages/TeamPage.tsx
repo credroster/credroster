@@ -5,13 +5,14 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   useAssignTeamAdmin,
+  useFollowScimGroup,
   useRemoveTeamAdmin,
   useRenameTeam,
   useSetTeamStatus,
   useTeam,
   useTeamMembers,
 } from '../api/hooks';
-import type { Team, TeamPerson } from '../api/types';
+import type { ScimCandidate, Team, TeamPerson } from '../api/types';
 import { OrgStateContext, useOrg } from '../app/OrgContext';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { FormError } from '../components/FormError';
@@ -38,6 +39,7 @@ export function TeamPage() {
         <OrgStateContext.Provider value={{ ...org, as: t.id, canManage: t.teamAdmin || org.ctx.admin }}>
           <Stack gap="lg">
             <Header team={t} />
+            {org.ctx.admin && <ScimLink team={t} />}
             {t.admins.length === 0 && (
               <Alert color="yellow" title="No team admin">
                 Until a global admin makes one of its members a team admin, only global admins can add or change this
@@ -71,6 +73,89 @@ export function TeamPage() {
   );
 }
 
+/**
+ * For global admins: link the team to a SCIM group with its name, or stop following one. SCIM never links a team by
+ * itself, since whoever names a group first (a nested subgroup, a duplicate) would otherwise decide who is in it.
+ */
+function ScimLink({ team }: { team: Team }) {
+  const follow = useFollowScimGroup();
+  const [linking, setLinking] = useState<ScimCandidate | null>(null);
+  const [unlinking, setUnlinking] = useState(false);
+  const failed = (error: Error) =>
+    notifications.show({ color: 'red', title: 'Could not change the SCIM group', message: error.message });
+  if (team.source === 'SCIM') {
+    return (
+      <>
+        <Group gap="xs">
+          <Text size="sm">
+            Follows the SCIM group <strong>{team.scimGroup}</strong>.
+          </Text>
+          <Button size="compact-sm" variant="subtle" onClick={() => setUnlinking(true)}>
+            Stop following
+          </Button>
+        </Group>
+        <ConfirmModal
+          opened={unlinking}
+          title={`Stop following ${team.scimGroup ?? 'the SCIM group'}?`}
+          confirmLabel="Stop following"
+          loading={follow.isPending}
+          onClose={() => setUnlinking(false)}
+          onConfirm={() =>
+            follow.mutate({ teamId: team.id, groupId: null }, { onSuccess: () => setUnlinking(false), onError: failed })
+          }
+        >
+          Members then come from the sign-in claim value {team.value}, as of each person&apos;s sign-in.
+        </ConfirmModal>
+      </>
+    );
+  }
+  if (team.scimCandidates.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      <Alert color="blue" title="SCIM groups with this team's name">
+        <Stack gap="xs">
+          <Text size="sm">
+            Your identity provider sends{' '}
+            {team.scimCandidates.length === 1 ? 'a SCIM group' : `${team.scimCandidates.length} SCIM groups`} named{' '}
+            {team.value}. Follow the right one and SCIM alone decides who is in the team, at once. Credroster does not
+            do this by itself: a nested group or a duplicate can have the same name.
+          </Text>
+          {team.scimCandidates.map((c) => (
+            <Group key={c.id} gap="sm">
+              <Text size="sm">
+                <strong>{c.name}</strong> · {c.members} {c.members === 1 ? 'member' : 'members'}
+                {c.externalId && <> · identity provider id {c.externalId}</>}
+              </Text>
+              <Button size="compact-sm" variant="light" onClick={() => setLinking(c)}>
+                Follow
+              </Button>
+            </Group>
+          ))}
+        </Stack>
+      </Alert>
+      <ConfirmModal
+        opened={linking !== null}
+        title={`Follow the SCIM group ${linking?.name ?? ''}?`}
+        confirmLabel="Follow"
+        loading={follow.isPending}
+        onClose={() => setLinking(null)}
+        onConfirm={() =>
+          linking &&
+          follow.mutate(
+            { teamId: team.id, groupId: linking.id },
+            { onSuccess: () => setLinking(null), onError: failed },
+          )
+        }
+      >
+        Its {linking?.members ?? 0} members become the team&apos;s members, and the sign-in claims stop counting for
+        this team. Team admins who are not in the group lose the role.
+      </ConfirmModal>
+    </>
+  );
+}
+
 function Header({ team }: { team: Team }) {
   const { ctx } = useOrg();
   const setStatus = useSetTeamStatus();
@@ -92,7 +177,7 @@ function Header({ team }: { team: Team }) {
           <Text size="sm" c="dimmed" mt={4}>
             Key <strong>{team.key}</strong> (use <code>--team {team.key}</code> in the CLI). Members come from{' '}
             {team.source === 'SCIM'
-              ? `the SCIM group ${team.value}, and change as soon as the identity provider changes it.`
+              ? `the SCIM group ${team.scimGroup ?? team.value}, and change as soon as the identity provider changes it.`
               : `the sign-in claim value ${team.value}, as of each person's sign-in.`}
           </Text>
         </div>

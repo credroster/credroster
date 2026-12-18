@@ -35,7 +35,8 @@ import java.util.stream.Collectors;
  * Who is in which team: only what the identity provider says. A team that follows a SCIM group has that group's members,
  * changed by SCIM at once; any other team has the people whose sign-in claims carry its value, as of their sign-in.
  * Credroster stores no members. It does keep who it last saw in each team ({@link TeamMemberSeen}), creates a team the
- * first time a value the rule matches appears, and ends a team admin's role when it sees them leave the team.
+ * first time a value the rule matches appears, and ends a team admin's role when it sees them leave the team. A team
+ * follows a SCIM group only once a global admin links them.
  */
 @Singleton
 public class TeamMembership {
@@ -146,8 +147,11 @@ public class TeamMembership {
     }
 
     /**
-     * The identity provider created or changed a SCIM group. A group whose name the rule matches makes or joins its team
-     * (and the team follows the group by id from then on); the members of a team that follows a group are recorded.
+     * The identity provider created, changed or resent a SCIM group. For the team that follows the group (a global
+     * admin linked them), its members are recorded and a rename moves the team's value with it. A group no team follows
+     * decides nothing: if its name matches the rule and no team has that value, the team is created, following the
+     * sign-in claims until a global admin links the group ({@link TeamService#followScim}). Linking by name alone would
+     * let whoever names a group first, a nested subgroup or a duplicate, decide who is in an existing team.
      */
     @Transactional
     public void scimGroupChanged(UUID organizationId, UUID actorId, UUID groupId, String displayName,
@@ -157,31 +161,21 @@ public class TeamMembership {
             return;
         }
         String value = TeamRule.normalize(displayName);
-        Team team = teams.findByScimGroupId(groupId).orElse(null);
-        if (team != null) {
-            if (value != null && !value.equals(team.claimValue())
+        Optional<Team> followed = teams.findByScimGroupId(groupId);
+        if (followed.isPresent()) {
+            Team team = followed.get();
+            if (value != null && rule.matches(value) && !value.equals(team.claimValue())
                     && teams.findByOrganizationIdAndClaimValue(organizationId, value).isEmpty()) {
-                // The group was renamed: the team keeps following it, and a sign-in with the new name finds this team.
+                // The group was renamed: the team keeps following it, and its value moves with it.
                 team = teams.update(team.withClaimValue(value));
             }
-        } else {
-            if (value == null || !rule.matches(value)) {
-                return;
-            }
-            Optional<Team> named = teams.findByOrganizationIdAndClaimValue(organizationId, value);
-            if (named.isPresent() && named.get().followsScim()) {
-                return; // another SCIM group already leads the team with this name
-            }
-            if (named.isPresent()) {
-                team = teams.update(named.get().linkedTo(groupId));
-                audit.record(AuditEvent.of(organizationId, AuditAction.TEAM_SCIM_LINKED).actor(actorId)
-                        .subject(team.userId()).target("team", team.userId()).with("team", team.key())
-                        .with("group", displayName).with("linked", true).detail(team.key() + " follows " + displayName));
-            } else {
-                team = create(organizationId, rule, value, groupId, actorId, TeamMemberSeen.SCIM);
-            }
+            recordScim(organizationId, team, memberIds, actorId);
+            return;
         }
-        recordScim(organizationId, team, memberIds, actorId);
+        if (value != null && rule.matches(value)
+                && teams.findByOrganizationIdAndClaimValue(organizationId, value).isEmpty()) {
+            create(organizationId, rule, value, null, actorId, TeamMemberSeen.SCIM);
+        }
     }
 
     /** The identity provider is deleting a SCIM group: its team goes back to the sign-in claims. */
@@ -196,7 +190,8 @@ public class TeamMembership {
         });
     }
 
-    private void recordScim(UUID organizationId, Team team, Collection<UUID> memberIds, UUID actorId) {
+    /** Records the members of a team that follows a SCIM group, and ends the roles of team admins not among them. */
+    void recordScim(UUID organizationId, Team team, Collection<UUID> memberIds, UUID actorId) {
         Set<UUID> members = new HashSet<>();
         for (UUID id : memberIds) {
             users.findByIdAndOrganizationId(id, organizationId)

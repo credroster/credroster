@@ -28,12 +28,14 @@ A global admin sets the rule on **People and workloads → Team rule**. Until it
 | Prefix | Only values starting with it make teams, for example `team-`. Empty: every value, which also makes teams of roles such as `offline_access`. | none |
 
 - **A team is created the first time a matching value appears**, when someone signs in with it or the identity provider
-  sends a SCIM group with that name. It is named after the value; its **key** is the value without the prefix, as a
+  sends a SCIM group with that name (SCIM decides its members only once a global admin links the group, see
+  [who is in a team](#who-is-in-a-team)). It is named after the value; its **key** is the value without the prefix, as a
   slug (`team-payments` becomes `payments`). The key is used by `--team` in the CLI and `?team=` on the API. A global
   admin can rename the team; the key stays.
 - **Group paths** compare as for admin groups: `/team-payments` counts as `team-payments`, but a nested
   `/eng/team-payments` keeps its full path and does not match the prefix `team-`. Whoever can create a subgroup
-  somewhere cannot make or join a team by naming it like one.
+  somewhere cannot make or join a team by naming it like one, as long as the identity provider sends paths (in
+  Keycloak, **Full group path** on).
 - **Changing the rule removes no team.** A team whose value no longer matches has no members.
 - **A team is never deleted.** A global admin deactivates it on its page: its shared credentials stop being served and
   nobody is in it until it is reactivated. The values are kept.
@@ -42,7 +44,7 @@ A global admin sets the rule on **People and workloads → Team rule**. Until it
 
 | Identity provider | What to set |
 |---|---|
-| Keycloak | A **Group Membership** mapper on the Credroster client, claim `groups`, added to the ID token, with **Full group path** off (or on, with a prefix such as `/teams/`). Realm roles arrive in `realm_access.roles` already. |
+| Keycloak | The **Group Membership** mapper from [Keycloak setup](../setup/keycloak.md), claim `groups`, in the ID token, with **Full group path** on. Make teams top-level groups (`/team-payments` counts as `team-payments`, so the prefix `team-` works), or put them under one parent and use that as the prefix (`/teams/`). Keep the path on: with it off, Keycloak sends a nested group by its bare name, and whoever can create a subgroup anywhere could join a team or make admins. Realm roles arrive in `realm_access.roles` already. |
 | Microsoft Entra ID | **Token configuration → Add groups claim** on the app registration. Entra sends group ids, not names, unless you choose "Group names" for cloud-only groups, or use a claim of your own. |
 | Okta | A **groups claim** on the authorization server (filter, for example "Starts with `team-`"), included in the ID token. |
 | Anything else | Any claim holding a string or a list of strings: set its name as the claim. |
@@ -55,10 +57,17 @@ endpoint has not been checked to work.
 | Source | When it applies | When a change takes effect |
 |---|---|---|
 | **Sign-in claims** | For a team that does not follow a SCIM group | At the person's next sign-in. A browser session keeps the claims it signed in with (it ends after an hour without use); a CLI session keeps the teams of the browser session that approved it (`credroster.cli.session-lifetime`, 12 hours by default). |
-| **A SCIM group** | Once the identity provider sends a SCIM group whose name is the team's value, the team follows that group by its id: renaming the group keeps the team. SCIM alone then decides its members; the sign-in claims are ignored for it. | At once: someone removed from the group stops reading on their next request, whatever session they hold. |
+| **A SCIM group** | Once a global admin links the team to a SCIM group with its name, the team follows that group by its id: renaming the group keeps the team. SCIM alone then decides its members; the sign-in claims are ignored for it. | At once: someone removed from the group stops reading on their next request, whatever session they hold. |
 
-Deleting the SCIM group sends its team back to the sign-in claims. Deactivating a person in Credroster (or offboarding
-them, or SCIM deactivating them) stops everything at once, whatever the identity provider says.
+**A global admin links a team to its SCIM group.** When the identity provider sends a SCIM group whose name is a
+team's value, the team's page offers it under **SCIM groups with this team's name**, with its member count and the
+identity provider's id for it, and the **Teams** list says "SCIM group to confirm". **Follow** links them. Credroster
+never links a team by itself: a SCIM group's name has no path, so a nested group, or a duplicate name the identity
+provider allows, would otherwise decide who is in an existing team. **Stop following** sends the team back to the
+sign-in claims, as deleting the SCIM group does.
+
+Deactivating a person in Credroster (or offboarding them, or SCIM deactivating them) stops everything at once,
+whatever the identity provider says.
 
 A team's page shows where its members come from (**sign-in** or **SCIM group**) and who Credroster **last saw** in
 it, and when. That list is a record, not the membership: it never lets anyone read anything.
@@ -73,9 +82,9 @@ Without SCIM, someone removed from the group keeps the team until their sessions
 take effect now:
 
 1. Remove them from the group at the identity provider.
-2. On **People and workloads → Users**, open the **⋮** menu on their row and choose **End sessions**. Their browser
-   and CLI sessions end; nothing else changes. The next time they sign in, Credroster reads their groups again. You
-   cannot end your own sessions this way: log out instead.
+2. On **People and workloads → Users**, open the **⋮** menu on their row and choose
+   [End sessions](offboarding.md#ending-someones-sessions). Their browser and CLI sessions end; nothing else changes.
+   The next time they sign in, Credroster reads their groups again.
 
 To cut someone off entirely, offboard or deactivate them instead.
 
