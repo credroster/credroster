@@ -94,7 +94,8 @@ SCIM group it follows by id once a global admin linked one with that name (`scim
   records who was last seen where, for display and reports only.
 - **Team admins** (`team_admin`) are assigned by global admins, count only while the person is a member, and are
   removed when Credroster sees them leave (sign-in, SCIM, deactivation through the `UserDeactivated` event).
-- `Principal` carries the person's `TeamRoles` (member of, team admin of, the matched claim values).
+- `Principal` carries the person's `TeamRoles` (member of, team admin of, the matched claim values); `AccessService`
+  lets members read a team's values and team admins and global admins manage them.
 
 ### Account
 
@@ -281,8 +282,8 @@ capabilities up front so the core never calls an operation an adapter does not s
 6. **Teams come from the identity provider (December 2026).** Membership is what the sign-in claims (the group claims
    or one custom claim) or a SCIM group say, never something Credroster stores; a SCIM group, once a global admin links
    it, decides alone. Teams are created on first sight under a rule a global admin sets. Team admins are assigned by
-   global admins and count only while they are members. Specs stay global. The plan and its trade-offs are kept outside
-   this repository.
+   global admins and count only while they are members; members only read shared credentials. Teams have no exchange
+   tokens. Specs stay global. The plan and its trade-offs are kept outside this repository.
 
 ## Open Questions
 

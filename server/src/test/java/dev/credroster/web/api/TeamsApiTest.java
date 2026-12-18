@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Teams (roadmap F1): made by the rule from what the identity provider sends at sign-in or over SCIM (a SCIM group
  * decides a team's members once a global admin links it); team admins assigned by global admins and only while they
- * are in the team.
+ * are in the team; shared credentials that team admins manage and members only read.
  */
 @MicronautTest(transactional = false)
 class TeamsApiTest extends ApiTestSupport {
@@ -123,6 +123,65 @@ class TeamsApiTest extends ApiTestSupport {
         assertTrue(actions(team.get("id")).contains("TEAM_CREATED"));
         assertTrue(audit.forSubject(org.id(), person(BOB).id()).stream().map(AuditEntry::action)
                 .filter("TEAM_MEMBERSHIP_CHANGED"::equals).count() >= 2, "joined, then left");
+    }
+
+    // ---- shared credentials ----
+
+    @Test
+    void teamAdminsManageSharedCredentialsAndMembersOnlyReadThem() {
+        rule(true, null, "team-");
+        String bob = BOB + "|team-payments";
+        String carol = CAROL + "|team-payments";
+        teamsOf(bob);
+        teamsOf(carol);
+        teamsOf(DAVE);
+        String teamId = (String) teamByKey("payments").get("id");
+
+        assertEquals(HttpStatus.FORBIDDEN, status(submit(carol, teamId, "team-value")),
+                "a member who is not a team admin cannot add a value");
+        assertEquals(HttpStatus.BAD_REQUEST, status(post("/api/teams/" + teamId + "/admins",
+                Map.of("userId", person(DAVE).id().toString()), ADMIN, org.code())), "Dave is not in the team");
+        assertEquals(HttpStatus.FORBIDDEN, status(post("/api/teams/" + teamId + "/admins",
+                Map.of("userId", person(BOB).id().toString()), carol, org.code())), "only global admins assign");
+        assertEquals(HttpStatus.OK, status(post("/api/teams/" + teamId + "/admins",
+                Map.of("userId", person(BOB).id().toString()), ADMIN, org.code())));
+
+        source.accept("team-value");
+        assertEquals(HttpStatus.CREATED, status(submit(bob, teamId, "team-value")));
+        jobs.runDue();
+        List<Map<String, Object>> shared = jsonList(get("/api/credentials?as=" + teamId, carol, org.code()));
+        assertEquals(1, shared.size());
+        assertEquals("ACTIVE", shared.getFirst().get("state"));
+        String credentialId = (String) shared.getFirst().get("id");
+        assertEquals("team-value", json(post("/api/credentials/" + credentialId + "/reveal", Map.of(), carol,
+                org.code())).get("value"), "members read");
+        assertEquals(HttpStatus.FORBIDDEN, status(post("/api/credentials/" + credentialId + "/revoke", Map.of(),
+                carol, org.code())), "members do not revoke");
+        assertEquals(HttpStatus.FORBIDDEN, status(get("/api/credentials?as=" + teamId, DAVE, org.code())));
+        assertEquals(HttpStatus.NOT_FOUND, status(post("/api/credentials/" + credentialId + "/reveal", Map.of(),
+                DAVE, org.code())));
+
+        Map<?, ?> acting = (Map<?, ?>) json(get("/api/context?as=" + teamId, carol, org.code())).get("acting");
+        assertEquals("TEAM", acting.get("kind"));
+        assertEquals(false, acting.get("canManage"));
+        assertEquals(true, ((Map<?, ?>) json(get("/api/context?as=" + teamId, bob, org.code())).get("acting"))
+                .get("canManage"));
+        assertEquals(HttpStatus.BAD_REQUEST, status(post("/api/tokens", Map.of("as", teamId, "application", "ci",
+                "specIds", List.of(deployKey.id().toString()), "hours", 24), ADMIN, org.code())),
+                "a team has no exchange tokens");
+
+        List<String> teamAudit = actions(teamId);
+        assertTrue(teamAudit.contains("CREDENTIAL_SUBMITTED"));
+        assertTrue(teamAudit.contains("CREDENTIAL_REVEALED"));
+
+        // Bob signs in without the group: he has left, so he is no longer its team admin, even once he is back.
+        teamsOf(BOB);
+        assertTrue(audit.forSubject(org.id(), person(BOB).id()).stream().map(AuditEntry::action)
+                .anyMatch("TEAM_ADMIN_REMOVED"::equals));
+        teamsOf(bob);
+        assertEquals(HttpStatus.FORBIDDEN, status(submit(bob, teamId, "another-value")));
+        assertEquals(HttpStatus.OK, status(post("/api/credentials/" + credentialId + "/revoke", Map.of(), ADMIN,
+                org.code())), "global admins can always act");
     }
 
     @Test
@@ -294,6 +353,11 @@ class TeamsApiTest extends ApiTestSupport {
     List<String> actions(Object teamId) {
         return audit.forSubject(org.id(), java.util.UUID.fromString(String.valueOf(teamId))).stream()
                 .map(AuditEntry::action).toList();
+    }
+
+    MutableHttpRequest<?> submit(String user, String teamId, String value) {
+        return post("/api/credentials", Map.of("specId", deployKey.id().toString(), "value", value, "as", teamId),
+                user, org.code());
     }
 
     /** {@code credroster login} for this sign-in: approve in the browser, then swap the code for a session. */
