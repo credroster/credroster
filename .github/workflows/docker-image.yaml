@@ -38,9 +38,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # A merge to main is tagged main and its commit SHA. A release tag v1.2.3 is tagged 1.2.3 (semver strips the v),
-      # v1.2.3 (the tag's exact name), its commit SHA, and latest. latest is set here, not by the action's "auto" rule,
-      # so that it moves only for a release tag without a prerelease suffix (v1.2.3, not v1.2.3-rc.1), never for main.
+      # Two images, no per-commit tags: a merge to main is tagged main (it moves with each merge), and a release tag
+      # v1.2.3 is tagged 1.2.3 (semver strips the v). latest is a second name for the newest release's image, set here,
+      # not by the action's "auto" rule, so that it moves only for a release without a prerelease suffix (v1.2.3, not
+      # v1.2.3-rc.1), never for main.
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
@@ -49,9 +50,7 @@ jobs:
           tags: |
             type=raw,value=latest,enable=${{ github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && !contains(github.ref_name, '-') }}
             type=ref,event=branch
-            type=sha,format=long,prefix=
             type=semver,pattern={{version}}
-            type=ref,event=tag
 
       # What the app shows as its version: the tag for a release, main-<commit> otherwise.
       - id: version
