@@ -9,7 +9,7 @@ What is built and what is next. Credroster is an early, working product for one 
 | Specs and credentials | Admins declare specs; people add matching credentials, checked with the source when added and every few hours. |
 | Sources | GitHub (classic tokens), GitLab, Gitea, Forgejo, Cloudflare, Buildkite, OpenBao and HashiCorp Vault tokens, Pocket ID 3 API keys, Atlassian Cloud API tokens, static secrets (stored without a check), and API key sources (25 presets). Buildkite, OpenBao, Vault, Pocket ID and Atlassian are unit-tested against their documented APIs, not yet tried against real services. See [sources](guide/sources/README.md). |
 | Secret stores | Credroster's own store, OpenBao, HashiCorp Vault, AWS Secrets Manager, Azure Key Vault, Google Secret Manager. Azure and Google are not yet tried against a real vault or project. |
-| Reading credentials | Exchange tokens, and workload identity: CI jobs, pods and agents read with their own OIDC token. |
+| Reading credentials | Exchange tokens, and workload identity: CI jobs, pods and agents read with their own OIDC token. GitHub Actions, gitlab.com and Buildkite are built-in issuers; the Buildkite one is not yet tried against a real agent. |
 | CLI | `login` (in the browser or with a token), `ls`, `get`, `env`, `run`, `inject`, with log masking in CI. Releases are signed and have build provenance. In [credroster-cli](https://github.com/credroster/credroster-cli). |
 | CI integrations | The GitHub Action, the Buildkite plugin and the GitLab template. Tested against stand-ins only, not yet on real runners. |
 | Offboarding and leaks | Who depends on what, revoke at the source, one-action offboarding, ending a person's sessions, SCIM, leak response. |

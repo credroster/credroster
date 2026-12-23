@@ -4,7 +4,7 @@ import type { TrustFields } from '../lib/trust';
 
 /**
  * The claim fields an issuer family needs to narrow a trust policy to one workload — a GitHub repository and branch, a
- * GitLab project, a Kubernetes namespace and service account, or free-form claims for any other issuer. The issuer URL
+ * GitLab project, a Buildkite organization and pipeline, a Kubernetes namespace and service account, or free-form claims for any other issuer. The issuer URL
  * itself comes from the chosen issuer, not from here; {@link buildClaims} turns these into the required claims.
  */
 export function ClaimFields({
@@ -66,6 +66,31 @@ export function ClaimFields({
             required: true,
           })}
           {text('branch', 'Branch', { description: 'A branch name, `*` or empty for any branch.' })}
+        </Stack>
+      );
+    case 'buildkite':
+      return (
+        <Stack gap="xs">
+          {text('organization', 'Organization', {
+            placeholder: 'example-org',
+            description: 'Its slug, or its UUID (pins organization_id, which is never reused).',
+            required: true,
+          })}
+          {text('pipeline', 'Pipeline', {
+            placeholder: 'deploy',
+            description: 'Its slug or UUID. `*` for every pipeline in the organization.',
+            required: true,
+          })}
+          {text('branch', 'Branch', { description: 'A branch name, `*` or empty for any branch.' })}
+          <Textarea
+            label="Other claims (optional)"
+            description="One claim=value per line, for example step_key=deploy or build_source=webhook."
+            autosize
+            minRows={1}
+            styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
+            value={fields.claims}
+            onChange={(e) => set('claims')(e.currentTarget.value)}
+          />
         </Stack>
       );
     case 'kubernetes':

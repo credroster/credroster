@@ -16,7 +16,6 @@ import java.util.Optional;
  */
 final class ClaimGuardrail {
 
-    static final String BUILDKITE_ISSUER = "https://agent.buildkite.com";
 
     /** A claim whose value starts with the owner, and how to find the owner in it. */
     private record OwnerClaim(String claim, String prefix, char end) {
@@ -55,7 +54,7 @@ final class ClaimGuardrail {
     private static final Map<String, List<OwnerClaim>> SHARED = Map.of(
             WorkloadIssuerService.GITHUB_ISSUER, GITHUB,
             WorkloadIssuerService.GITLAB_ISSUER, GITLAB,
-            BUILDKITE_ISSUER, BUILDKITE);
+            WorkloadIssuerService.BUILDKITE_ISSUER, BUILDKITE);
 
     private ClaimGuardrail() {
     }

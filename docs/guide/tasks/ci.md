@@ -97,8 +97,8 @@ steps:
   cannot hide.
 - Write credentials as strings (`npm-token=NPM_TOKEN`). A map entry (`npm-token: NPM_TOKEN`) is refused: Buildkite turns
   map keys into variable names, which loses the spec key's spelling.
-- The trust policy must require `pipeline_slug` as well as `organization_slug` (better: `organization_id` and
-  `pipeline_id`, which are not reused): see [workload identity](workload-identity.md#buildkite).
+- Make the trust policy with the built-in **Buildkite** issuer, naming the organization and the pipeline (by UUID if
+  you can, since slugs can be reused): see [workload identity](workload-identity.md#buildkite).
 - With the Docker or Docker Compose plugin, list the variables in its `environment:` so they reach the container.
 - The `cli-*` options fall back to `CREDROSTER_CLI_*` in the agent's environment, so an agent hook can set them for
   every pipeline.

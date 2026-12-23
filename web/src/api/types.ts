@@ -541,7 +541,8 @@ export interface TrustPolicy {
 }
 
 /** A platform family a configured issuer belongs to: it sets the derived issuer URL and the claims that identify a pipeline. */
-export type IssuerFamily = 'github' | 'github-enterprise' | 'gitlab' | 'gitea' | 'forgejo' | 'kubernetes' | 'generic';
+export type IssuerFamily =
+  'github' | 'github-enterprise' | 'gitlab' | 'gitea' | 'forgejo' | 'buildkite' | 'kubernetes' | 'generic';
 
 /** A named OIDC issuer an admin configured once and reuses in trust policies. Built-in ones cannot be edited or removed. */
 export interface Issuer {

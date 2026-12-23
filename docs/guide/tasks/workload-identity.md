@@ -27,8 +27,9 @@ A workload acts as an **identity**, never as a person: a service identity that o
 2. **Pick the issuer** that mints the workload's token — one of your configured issuers (**People and workloads →
    Identities → Issuers**), or add one from the same dropdown. The issuer is the root of trust; its platform decides
    what else to fill in: a GitHub, GitHub Enterprise, Forgejo or Gitea repository (and a branch or environment), a
-   GitLab project (and a branch), a Kubernetes namespace and service account, or free-form claims for any other OIDC
-   issuer. Credroster builds the trust policy from the issuer's URL and your claims. Optionally set a maximum token age.
+   GitLab project (and a branch), a Buildkite organization and pipeline (and a branch), a Kubernetes namespace and
+   service account, or free-form claims for any other OIDC issuer. Credroster builds the trust policy from the issuer's
+   URL and your claims. Optionally set a maximum token age.
 3. **Copy the snippet** it shows (the workload's one call, with the spec key filled in), then open the identity and add the
    credential values on its **Credentials** tab.
 
@@ -43,7 +44,7 @@ needs:
 | Field | Meaning |
 |---|---|
 | Name | Also the application name in the audit log and the dependency map (`workload: <name>`). |
-| Issuer | The configured issuer whose tokens this policy accepts: GitHub Actions, GitHub Enterprise, GitLab CI, Forgejo or Gitea Actions, a Kubernetes cluster, or another OIDC issuer (Keycloak, Google or Azure workload identity). Its URL must match the token's `iss` exactly. |
+| Issuer | The configured issuer whose tokens this policy accepts: GitHub Actions, GitHub Enterprise, GitLab CI, Forgejo or Gitea Actions, Buildkite, a Kubernetes cluster, or another OIDC issuer (Keycloak, Google or Azure workload identity). Its URL must match the token's `iss` exactly. |
 | Audience | The token's `aud` must include it. The workload asks for a token with this audience. The new-identity flow fills in `<Credroster's address>/w/<identity id>`, which keeps the token tied to Credroster and to this identity; the admin API and Terraform take any value. |
 | Required claims | `claim=value` lines, `*` matches anything. On a **shared issuer** (GitHub Actions, gitlab.com, Buildkite) the policy must **pin your account**: `repository_owner`, `repository_owner_id` or `repository` on GitHub; `namespace_id`, `namespace_path` or `project_path` on GitLab; `organization_id` or `organization_slug` on Buildkite, with no `*` in the owner part. `repository=example-org/*` is fine; `repository=*/*` is refused. On any other issuer, at least one claim must have no `*`. Names can be reused after an organization is renamed or deleted, so prefer the `*_id` claims where you can. |
 | Acts as | The identity the policy belongs to. |
@@ -57,8 +58,10 @@ If several enabled policies match one token, the workload names one with `?polic
 
 **People and workloads → Issuers** is the catalog of OIDC issuers your organization trusts, and the **issuer is the first
 thing you pick** when creating an identity or a trust policy — it is the root of trust, and its platform decides which
-claims the form asks for. GitHub Actions and GitLab (gitlab.com) are built in and always available. Add the others once,
-giving each a friendly name and its instance address; Credroster derives the real issuer URL from the platform:
+claims the form asks for. GitHub Actions, GitLab (gitlab.com) and Buildkite are built in and always available. An
+organization that added its own issuer named Buildkite before it was built in keeps that one instead, so nothing that
+refers to it by name changes. Add the others once, giving each a friendly name and its instance address; Credroster
+derives the real issuer URL from the platform:
 
 | Platform | Issuer URL derived from the address |
 |---|---|
@@ -194,17 +197,31 @@ Credroster to reach the cluster.
 
 ## Buildkite
 
-Buildkite works as **Another OIDC issuer** with the issuer `https://agent.buildkite.com` and claims such as
-`organization_slug` and `pipeline_slug` (require both: the issuer is shared by every Buildkite organization). A Buildkite
-preset is not built yet. In a step:
+Pick the built-in **Buildkite** issuer (`https://agent.buildkite.com`). The form asks for:
+
+| Field | Claim |
+|---|---|
+| Organization (required) | `organization_slug`, or `organization_id` when you give its UUID |
+| Pipeline (required, `*` for every pipeline) | `pipeline_slug`, or `pipeline_id` when you give its UUID |
+| Branch (optional, `*` or empty for any) | `build_branch`, the bare branch name |
+| Other claims (optional) | any other claim in Buildkite's token, such as `step_key=deploy` or `build_source=webhook` |
+
+Every Buildkite organization shares the issuer, so the organization is required. Slugs can be reused after an
+organization or pipeline is renamed or deleted; the UUIDs cannot (Buildkite's GraphQL API gives them as `uuid` on the
+organization and the pipeline). A policy made earlier with **Another OIDC issuer** at the same URL opens under these
+fields when edited, unless your organization kept its own issuer named Buildkite. Any claim the fields cannot show
+stays in **Other claims**, so saving it changes nothing.
+
+In a step, with the CLI:
 
 ```bash
 credroster run --oidc buildkite --identity 0f3b6c1e-... deploy-key -- ./deploy.sh
 ```
 
 The CLI asks `buildkite-agent oidc request-token` for the audience and registers each value with the agent's log
-redactor. The [Buildkite plugin](ci.md#buildkite) does the same in an `environment` hook. Not tried against a real
-Buildkite agent yet.
+redactor. The [Buildkite plugin](ci.md#buildkite) does the same in an `environment` hook. The identity page's snippet
+does it with the agent and curl, writing shell variables as `$$` so that Buildkite does not fill them in when the
+pipeline is uploaded. None of these has been tried against a real Buildkite agent yet.
 
 ## Agents
 

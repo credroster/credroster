@@ -135,6 +135,14 @@ describe('the guided flow', () => {
           builtIn: true,
         },
         {
+          id: 'buildkite',
+          name: 'Buildkite',
+          family: 'buildkite',
+          baseUrl: null,
+          url: 'https://agent.buildkite.com',
+          builtIn: true,
+        },
+        {
           id: 'f1',
           name: 'Self hosted Forgejo',
           family: 'forgejo',
@@ -225,6 +233,32 @@ describe('the guided flow', () => {
     // The issuer URL comes from the chosen issuer; its family shapes the claims.
     expect(trust.issuer).toBe('https://forge.example.com/api/actions');
     expect(trust.claims).toEqual({ repository: 'acme/api', ref: 'refs/heads/main' });
+  });
+
+  it('builds a Buildkite trust from the organization, pipeline and branch, and shows the pipeline step', async () => {
+    const { calls, dialog } = await open();
+    await stepOne(dialog);
+    await userEvent.click(within(dialog).getByLabelText(/token issuer/i));
+    await userEvent.click(await screen.findByRole('option', { name: 'Buildkite', hidden: true }));
+    await userEvent.type(await within(dialog).findByLabelText(/^organization/i), 'example-org');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create identity' }));
+    expect(await within(dialog).findByText(/Fill in the Buildkite organization and pipeline/)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText(/^pipeline/i), 'deploy');
+    await userEvent.type(within(dialog).getByLabelText(/^other claims/i), 'step_key=release');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create identity' }));
+
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/admin/identities')).toBe(true));
+    const trust = (
+      calls.find((c) => c.key === 'POST /api/admin/identities')!.body as { trust: Record<string, unknown> }
+    ).trust;
+    expect(trust.issuer).toBe('https://agent.buildkite.com');
+    expect(trust.claims).toEqual({
+      organization_slug: 'example-org',
+      pipeline_slug: 'deploy',
+      build_branch: 'main',
+      step_key: 'release',
+    });
+    expect(within(dialog).getByLabelText('Snippet')).toHaveTextContent('buildkite-agent oidc request-token');
   });
 
   it('refuses to go on with a trust that is not complete, and sends nothing', async () => {

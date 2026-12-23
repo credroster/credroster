@@ -11,7 +11,7 @@ class ClaimGuardrailTest {
 
     private static final String GITHUB = WorkloadIssuerService.GITHUB_ISSUER;
     private static final String GITLAB = WorkloadIssuerService.GITLAB_ISSUER;
-    private static final String BUILDKITE = ClaimGuardrail.BUILDKITE_ISSUER;
+    private static final String BUILDKITE = WorkloadIssuerService.BUILDKITE_ISSUER;
     private static final String OWN = "https://gitlab.example.com";
 
     private static boolean ok(String issuer, Map<String, String> claims) {
