@@ -150,11 +150,12 @@ export interface Source {
 
 /**
  * Whether a source's specs have scopes. Not checked: there are none (API keys). Checked with groups: pick from them;
- * a group's parent includes its scopes. Checked without groups: free-form.
+ * a group's parent includes its scopes. Checked without groups: free-form, with suggestions grouped by label.
  */
 export interface SourceScopes {
   checked: boolean;
   groups: { parent: string | null; scopes: string[] }[];
+  suggestions: { label: string; scopes: string[] }[];
 }
 
 export interface ApiKeyPreset {

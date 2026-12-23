@@ -128,6 +128,24 @@ class CloudflareSourceTest {
     }
 
     @Test
+    void thePickerSuggestsPermissionGroupsByWhereTheyApplyAndEveryOneIsAValidScope() {
+        CloudflareSource cf = source(new ForgejoSourceTest.RouteHttp());
+        Map<String, List<String>> groups = cf.scopeSuggestions();
+        assertEquals(List.of("User", "Account", "Zone"), List.copyOf(groups.keySet()));
+        assertTrue(groups.get("User").contains("API Tokens Read"));
+        assertTrue(groups.get("Account").contains("Account API Tokens Read"));
+        assertTrue(groups.get("Zone").containsAll(List.of("DNS Write", "Zone Read")));
+        assertTrue(groups.values().stream().allMatch(names -> names.size() == Set.copyOf(names).size()));
+        // Each suggestion must be usable: the spec check accepts it, and none holds the comma scopes are joined with.
+        for (List<String> names : groups.values()) {
+            for (String name : names) {
+                assertFalse(name.contains(","), name);
+                assertTrue(cf.checkSpec(spec(name + ",API Tokens Read", false), USER).valid(), name);
+            }
+        }
+    }
+
+    @Test
     void cloudflareTokensAreNotRevokedAtCloudflare() {
         assertFalse(source(new ForgejoSourceTest.RouteHttp()).canRevoke(USER));
     }

@@ -389,6 +389,14 @@ function SpecForm({ spec, onDone }: { spec?: Spec; onDone: () => void }) {
 }
 
 /** The scope picker, shaped by what the source can check. */
+/** What a free-form scope is for a source, said before how to enter one. */
+const FREE_FORM_SCOPE_HELP: Record<string, string> = {
+  cloudflare:
+    'Permission group names as Cloudflare’s API reports them: the dashboard shows Edit where the API says Write ' +
+    '(DNS Edit is DNS Write). The credential must have exactly these. Include API Tokens Read (Account API Tokens ' +
+    'Read for account-owned tokens) so the token can be verified. ',
+};
+
 function ScopeField({
   source,
   editing,
@@ -411,10 +419,16 @@ function ScopeField({
     );
   }
   if (source.scopes.groups.length === 0) {
+    const suggested = source.scopes.suggestions.length > 0;
     return (
       <TagsInput
         label="Scopes"
-        description={`Press Enter after each scope.${later}`}
+        description={`${FREE_FORM_SCOPE_HELP[source.id] ?? ''}${
+          suggested ? 'Pick from the list or type a name, and press Enter after each.' : 'Press Enter after each scope.'
+        }${later}`}
+        placeholder={suggested && value.length === 0 ? 'Search scopes' : undefined}
+        data={source.scopes.suggestions.map((group) => ({ group: group.label, items: group.scopes }))}
+        maxDropdownHeight={280}
         value={value}
         onChange={onChange}
       />

@@ -1,0 +1,269 @@
+# Cloudflare API token permission groups, as the API names them in a token's policies (the dashboard says "Edit"
+# where the API says "Write"). From https://developers.cloudflare.com/fundamentals/api/reference/permissions/,
+# December 2026. Suggestions only: spec scopes are not limited to these, since Cloudflare adds groups.
+# Names with a comma (Access: Organizations, Identity Providers, and Groups ...) are left out: spec scopes are stored
+# comma-separated, so they cannot be used.
+# A line starting with "## " starts a group; the rest are names.
+
+## User
+API Tokens Read
+API Tokens Write
+Memberships Read
+Memberships Write
+User Details Read
+User Details Write
+
+## Account
+Account API Tokens Read
+Account API Tokens Write
+Access: Apps and Policies Read
+Access: Apps and Policies Revoke
+Access: Apps and Policies Write
+Access: Apps Read
+Access: Apps Revoke
+Access: Apps Write
+Access: Audit Logs Read
+Access: Custom Pages Read
+Access: Custom Pages Write
+Access: Device Posture Read
+Access: Device Posture Write
+Access: Groups Read
+Access: Groups Write
+Access: Identity Providers Read
+Access: Identity Providers Write
+Access: Keys Read
+Access: Keys Write
+Access: Mutual TLS Certificates Read
+Access: Mutual TLS Certificates Write
+Access: Organizations Read
+Access: Organizations Revoke
+Access: Organizations Write
+Access: Policies Read
+Access: Policies Write
+Access: Policy Test Read
+Access: Policy Test Write
+Access: Population Read
+Access: Population Write
+Access: SCIM Logs Read
+Access: Service Tokens Read
+Access: Service Tokens Write
+Access: SSH Auditing Read
+Access: SSH Auditing Write
+Access: Tags Read
+Access: Tags Write
+Access: Users Read
+Access: Users Write
+Account Analytics Read
+Account API Gateway Read
+Account API Gateway Write
+Account Custom Pages Read
+Account Custom Pages Write
+Account Firewall Access Rules Read
+Account Firewall Access Rules Write
+Account Rule Lists Read
+Account Rule Lists Write
+Account Rulesets Read
+Account Rulesets Write
+Account Security Center Insights Read
+Account Security Center Insights Write
+Account Settings Read
+Account Settings Write
+Account: SSL and Certificates Read
+Account: SSL and Certificates Write
+Account WAF Read
+Account WAF Write
+Address Maps Read
+Address Maps Write
+AI Gateway Edit
+AI Gateway Read
+AI Gateway Run
+Allow Request Tracer Read
+Billing Read
+Billing Write
+China Network Steering Read
+China Network Steering Write
+Cloud Email Security: Read
+Cloud Email Security: Write
+Cloudchamber Read
+Cloudchamber Write
+Cloudflare CASB Read
+Cloudflare CASB Write
+Cloudflare DEX Read
+Cloudflare DEX Write
+Cloudflare One Connector: cloudflared Read
+Cloudflare One Connector: cloudflared Write
+Cloudflare One Connector: WARP Read
+Cloudflare One Connector: WARP Write
+Cloudflare One Connectors Read
+Cloudflare One Connectors Write
+Cloudflare One Networks Read
+Cloudflare One Networks Write
+Cloudflare Tunnel Read
+Cloudflare Tunnel Write
+Cloudforce One Read
+Cloudforce One Write
+Constellation Read
+Constellation Write
+Containers Read
+Containers Write
+D1 Read
+D1 Write
+DDoS Botnet Feed Read
+DDoS Botnet Feed Write
+DDoS Protection Read
+DDoS Protection Write
+DNS Firewall Read
+DNS Firewall Write
+Email Routing Addresses Read
+Email Routing Addresses Write
+Email Sending Read
+Email Sending Write
+Hyperdrive Read
+Hyperdrive Write
+Images Read
+Images Write
+Integration Write
+Intel Read
+Intel Write
+IOT Read
+IOT Write
+IP Prefixes: BGP On Demand Read
+IP Prefixes: BGP On Demand Write
+IP Prefixes: Read
+IP Prefixes: Write
+L4 DDoS Managed Ruleset Read
+L4 DDoS Managed Ruleset Write
+Load Balancing: Monitors and Pools Read
+Load Balancing: Monitors and Pools Write
+Logs Read
+Logs Write
+Magic Firewall Packet Captures - Read PCAPs API
+Magic Firewall Packet Captures - Write PCAPs API
+Magic Firewall Read
+Magic Firewall Write
+Magic Network Monitoring Read
+Magic Network Monitoring Write
+Magic Transit Read
+Magic Transit Write
+Mass URL Redirects Read
+Mass URL Redirects Write
+MoQ Read
+MoQ Write
+Notifications Read
+Notifications Write
+Page Shield Read
+Page Shield Write
+Pages Read
+Pages Write
+Pipelines Read
+Pipelines Write
+Queues Read
+Queues Write
+Realtime Read
+Realtime Write
+Rule Policies Read
+Rule Policies Write
+Stream Read
+Stream Write
+Transform Rules Read
+Transform Rules Write
+Turnstile Read
+Turnstile Write
+URL Scanner Read
+URL Scanner Write
+Vectorize Read
+Vectorize Write
+Workers AI Read
+Workers AI Write
+Workers CI Read
+Workers CI Write
+Workers KV Storage Read
+Workers KV Storage Write
+Workers R2 Storage Read
+Workers R2 Storage Write
+Workers Scripts Read
+Workers Scripts Write
+Workers Tail Read
+Zero Trust Read
+Zero Trust Report
+Zero Trust Write
+Zero Trust: PII Read
+Zero Trust: Seats Write
+
+## Zone
+Access: Apps and Policies Read
+Access: Apps and Policies Revoke
+Access: Apps and Policies Write
+Analytics Read
+Apps Write
+Bot Management Feedback Read
+Bot Management Feedback Write
+Bot Management Read
+Bot Management Write
+Cache Purge
+Cache Settings Read
+Cache Settings Write
+Cloud Connector Read
+Cloud Connector Write
+Config Settings Read
+Config Settings Write
+Custom Errors Read
+Custom Errors Write
+Custom Pages Read
+Custom Pages Write
+DNS Read
+DNS Write
+Domain API Gateway Read
+Domain API Gateway Write
+Domain Page Shield Read
+Domain Page Shield Write
+Dynamic URL Redirects Read
+Dynamic URL Redirects Write
+Email Routing Rules Read
+Email Routing Rules Write
+Email Security DMARC Reports Read
+Email Security DMARC Reports Write
+Firewall Services Read
+Firewall Services Write
+Health Checks Read
+Health Checks Write
+HTTP DDoS Managed Ruleset Read
+HTTP DDoS Managed Ruleset Write
+Load Balancers Read
+Load Balancers Write
+Logs Read
+Logs Write
+Managed headers Read
+Managed headers Write
+Origin Read
+Origin Write
+Page Rules Read
+Page Rules Write
+Response Compression Read
+Response Compression Write
+Sanitize Read
+Sanitize Write
+SSL and Certificates Read
+SSL and Certificates Write
+Waiting Rooms Read
+Waiting Rooms Write
+Web3 Hostnames Read
+Web3 Hostnames Write
+Workers Routes Read
+Workers Routes Write
+Zaraz Read
+Zaraz Write
+Zone Observability Read
+Zone Observability Write
+Zone Read
+Zone Security Center Insights Read
+Zone Security Center Insights Write
+Zone Settings Read
+Zone Settings Write
+Zone Transform Rules Read
+Zone Transform Rules Write
+Zone Versioning Read
+Zone Versioning Write
+Zone WAF Read
+Zone WAF Write
+Zone Write

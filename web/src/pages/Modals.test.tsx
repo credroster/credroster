@@ -356,7 +356,7 @@ describe('spec keys', () => {
       kind: 'builtin',
       baseUrl: null,
       settings: {},
-      scopes: { checked: false, groups: [] },
+      scopes: { checked: false, groups: [], suggestions: [] },
       revokes: false,
     },
   ];
@@ -414,7 +414,7 @@ describe('api key sources', () => {
       kind: 'builtin',
       baseUrl: null,
       settings: {},
-      scopes: { checked: false, groups: [] },
+      scopes: { checked: false, groups: [], suggestions: [] },
       revokes: false,
     },
     {
@@ -423,7 +423,7 @@ describe('api key sources', () => {
       kind: 'builtin',
       baseUrl: null,
       settings: {},
-      scopes: { checked: false, groups: [] },
+      scopes: { checked: false, groups: [], suggestions: [] },
       revokes: false,
     },
   ];
@@ -433,7 +433,7 @@ describe('api key sources', () => {
     kind: 'apikey',
     baseUrl: null,
     settings: { name: 'OpenAI', probeUrl: 'https://api.openai.com/v1/models' },
-    scopes: { checked: false, groups: [] },
+    scopes: { checked: false, groups: [], suggestions: [] },
     revokes: false,
   };
 
@@ -667,7 +667,7 @@ describe('admin modals', () => {
           kind: 'builtin',
           baseUrl: null,
           settings: {},
-          scopes: { checked: false, groups: [] },
+          scopes: { checked: false, groups: [], suggestions: [] },
           revokes: false,
         },
       ],
@@ -703,7 +703,7 @@ describe('admin modals', () => {
           kind: 'builtin',
           baseUrl: null,
           settings: {},
-          scopes: { checked: false, groups: [] },
+          scopes: { checked: false, groups: [], suggestions: [] },
           revokes: false,
         },
       ],

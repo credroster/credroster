@@ -27,9 +27,19 @@ checked and people are linked to `https://dash.cloudflare.com/profile/api-tokens
 
 **Secrets → Specs → Add spec**, source **Cloudflare**.
 
-- **Scopes**: Cloudflare permission group names as the dashboard shows them, for example `DNS Write` or `Zone Read`.
-  Press Enter after each. Cloudflare has hundreds of permission groups, so Credroster does not check the names; a typo
-  means no token will ever match.
+- **Scopes**: Cloudflare permission group names, for example `DNS Write` or `Zone Read`. The scope field suggests
+  Cloudflare's permission groups, grouped as **User**, **Account** and **Zone** as on Cloudflare's token page; pick
+  them or type a name and press Enter.
+- Use the names Cloudflare's API reports, which are the suggested ones. The dashboard shows **Edit** where the API
+  says **Write**: a permission the dashboard calls `DNS Edit` is `DNS Write` in the spec.
+- The suggestions come from Cloudflare's
+  [permissions reference](https://developers.cloudflare.com/fundamentals/api/reference/permissions/) (December 2026).
+  Cloudflare adds permission groups, so a name that is not suggested is still accepted, but not checked: a typo means
+  no token will ever match.
+- Permission groups whose names contain a comma (`Access: Organizations, Identity Providers, and Groups ...`) cannot
+  be in a spec, since a spec stores its scopes separated by commas. A token that needs one can only be attested: turn
+  on **Accept credentials the source cannot verify** and create the token without API Tokens Read, so Cloudflare
+  does not report its permissions.
 - To verify tokens, include `API Tokens Read` (user tokens) or `Account API Tokens Read` (account-owned tokens) in the
   scopes. Credroster refuses a spec that has neither, unless **Accept credentials the source cannot verify** is on.
   API Tokens Read lets the token read the details (not the values) of its owner's other tokens; decide whether that is
