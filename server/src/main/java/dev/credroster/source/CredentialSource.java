@@ -19,6 +19,14 @@ public interface CredentialSource {
         return java.util.Map.of();
     }
 
+    /**
+     * Scopes a spec's scope picker suggests, by group label, for a source whose scopes are free-form (its descriptor
+     * has no known scopes). A spec may still use others. Empty when there is nothing to suggest.
+     */
+    default java.util.Map<String, java.util.List<String>> scopeSuggestions() {
+        return java.util.Map.of();
+    }
+
     /** Whether {@link #revoke} can work with these settings. */
     default boolean canRevoke(SourceSettings settings) {
         return descriptor().supports(Capability.REVOKE);

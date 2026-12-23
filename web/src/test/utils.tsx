@@ -1,4 +1,4 @@
-import { MantineProvider } from '@mantine/core';
+import { MantineProvider, mergeThemeOverrides } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
@@ -7,11 +7,23 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { theme } from '../theme';
 
+/**
+ * The app's theme, except that menus, selects and tooltips stay shown when their target looks detached. jsdom gives
+ * every element a zero-size box, so Mantine's check could hide an open menu (display: none) depending on when its
+ * position was worked out, and a test looking for a menu item would fail now and then.
+ */
+const testTheme = mergeThemeOverrides(theme, {
+  components: {
+    Popover: { defaultProps: { hideDetached: false } },
+    Tooltip: { defaultProps: { hideDetached: false } },
+  },
+});
+
 /** Renders with everything the real app provides. */
 export function renderApp(ui: ReactElement, route = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
-    <MantineProvider theme={theme}>
+    <MantineProvider theme={testTheme}>
       <Notifications />
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>

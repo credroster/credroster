@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IssuerFamily } from '../api/types';
 import {
+  BUILDKITE_ISSUER,
   buildClaims,
   claimsToFields,
   emptyFields,
@@ -114,6 +115,70 @@ describe('familyFromIssuer / familyFromPolicy', () => {
   });
 });
 
+describe('Buildkite', () => {
+  const org = '0b6f3c2e-8f4d-4b7a-9c1e-2d3f4a5b6c7d';
+
+  it('pins slugs, or the never-reused ids when given UUIDs, plus the branch and any other claims', () => {
+    expect(buildClaims('buildkite', f({ organization: 'example-org', pipeline: 'deploy', branch: 'main' }))).toEqual({
+      organization_slug: 'example-org',
+      pipeline_slug: 'deploy',
+      build_branch: 'main',
+    });
+    expect(
+      buildClaims(
+        'buildkite',
+        f({ organization: org, pipeline: 'deploy', branch: '*', claims: 'step_key=release\norganization_slug=other' }),
+      ),
+    ).toEqual({ organization_id: org, pipeline_slug: 'deploy', step_key: 'release', organization_slug: 'other' });
+    expect(buildClaims('buildkite', f({ organization: 'example-org', pipeline: 'deploy', branch: '' }))).toEqual({
+      organization_slug: 'example-org',
+      pipeline_slug: 'deploy',
+    });
+  });
+
+  it('needs the organization and the pipeline', () => {
+    expect(missingClaims('buildkite', f({ organization: 'example-org' }))).toBe(
+      'the Buildkite organization and pipeline',
+    );
+    expect(missingClaims('buildkite', f({ organization: 'example-org', pipeline: 'deploy' }))).toBeNull();
+  });
+
+  it('keeps every claim of a policy made earlier as a generic issuer when it is edited', () => {
+    const policies: Record<string, string>[] = [
+      { organization_slug: 'example-org', pipeline_slug: 'deploy' },
+      { organization_id: org, pipeline_id: org, build_branch: 'main', build_source: 'webhook' },
+      { organization_slug: 'example-org', organization_id: org, pipeline_slug: '*', step_key: 'deploy' },
+      { sub: 'organization:example-org:pipeline:deploy:*', build_branch: '*' },
+    ];
+    for (const claims of policies) {
+      expect(buildClaims('buildkite', claimsToFields('buildkite', claims))).toEqual(claims);
+      // Saving it again needs nothing new.
+      expect(missingClaims('buildkite', claimsToFields('buildkite', claims))).toBeNull();
+    }
+    // A malformed id is kept as it was, though the form then asks for the organization.
+    const odd = { organization_id: 'not-a-uuid', pipeline_slug: 'deploy' };
+    expect(buildClaims('buildkite', claimsToFields('buildkite', odd))).toEqual(odd);
+  });
+
+  it('is recognised by its issuer URL', () => {
+    expect(familyFromIssuer(BUILDKITE_ISSUER)).toBe('buildkite');
+    expect(familyFromIssuer(`${BUILDKITE_ISSUER}/`)).toBe('buildkite');
+  });
+
+  it('asks the agent for a token with the audience, escaping $ from pipeline upload, and redacts the value', () => {
+    const { code } = snippet(
+      'buildkite',
+      'https://credroster.example.com/w/id1',
+      'https://credroster.example.com',
+      'k',
+    );
+    expect(code).toContain('buildkite-agent oidc request-token --audience https://credroster.example.com/w/id1');
+    expect(code).toContain('buildkite-agent redactor add');
+    // Every shell variable is written $$, so Buildkite leaves it for the shell.
+    expect(code.replace(/\$\$/g, '')).not.toMatch(/\$[({a-z]/);
+  });
+});
+
 describe('snippets', () => {
   it('produces a snippet with the audience and read URL for every family', () => {
     const families: IssuerFamily[] = [
@@ -122,6 +187,7 @@ describe('snippets', () => {
       'gitlab',
       'forgejo',
       'gitea',
+      'buildkite',
       'kubernetes',
       'generic',
     ];

@@ -118,6 +118,23 @@ class CredentialFlowTest {
     }
 
     @Test
+    void aStaticSecretNeedsNoSourceSettingsAndIsActiveAndAttestedWithoutAnyCall() {
+        // Not configured, and the spec does not ask to accept unverified credentials: a static source has nothing to
+        // verify, so specs for it always accept attested ones.
+        CredentialSpec password = specs.create(admin, "db-password", "static", "Database password", null, Set.of(),
+                false, null);
+        assertTrue(password.allowUnverified());
+        Credential pending = credentials.submit(alice, null, password.id(), SecretValue.of("s3cret!"));
+        jobs.runDue();
+        Credential c = credentials.get(alice, pending.id());
+
+        assertEquals(CredentialState.ACTIVE, c.state());
+        assertEquals(Verification.ATTESTED, c.verification());
+        assertNull(c.sourceSubject());
+        assertEquals("s3cret!", credentials.reveal(alice, c.id()).reveal());
+    }
+
+    @Test
     void deadCredentialIsRejectedAndItsValueDiscarded() {
         Credential c = submitAndValidate(alice, null, "never-valid");
 

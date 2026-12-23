@@ -10,6 +10,9 @@ import type { IssuerFamily } from '../api/types';
 
 export const GITHUB_ISSUER = 'https://token.actions.githubusercontent.com';
 export const GITLAB_ISSUER = 'https://gitlab.com';
+export const BUILDKITE_ISSUER = 'https://agent.buildkite.com';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Whether an issuer looks like a Forgejo instance's: its address followed by /api/actions. */
 export function isForgejoIssuer(issuer: string): boolean {
@@ -37,6 +40,7 @@ export const FAMILY_LABELS: Record<IssuerFamily, string> = {
   gitlab: 'GitLab CI',
   gitea: 'Gitea Actions',
   forgejo: 'Forgejo Actions',
+  buildkite: 'Buildkite',
   kubernetes: 'Kubernetes',
   generic: 'OIDC issuer',
 };
@@ -51,10 +55,13 @@ export interface TrustFields {
   environment: string;
   /** GitLab: group/project. */
   projectPath: string;
+  /** Buildkite: the organization's and pipeline's slug or UUID. */
+  organization: string;
+  pipeline: string;
   /** Kubernetes. */
   namespace: string;
   serviceAccount: string;
-  /** Generic: `claim=value` lines. */
+  /** Generic: `claim=value` lines. Buildkite: any claims beyond the organization, pipeline and branch. */
   claims: string;
 }
 
@@ -63,6 +70,8 @@ export const emptyFields: TrustFields = {
   branch: 'main',
   environment: '',
   projectPath: '',
+  organization: '',
+  pipeline: '',
   namespace: '',
   serviceAccount: '',
   claims: '',
@@ -73,6 +82,7 @@ export function familyFromIssuer(issuer: string): IssuerFamily {
   if (issuer === GITHUB_ISSUER || issuer.startsWith(`${GITHUB_ISSUER}/`)) return 'github';
   if (/^https?:\/\/.+\/_services\/token$/.test(issuer)) return 'github-enterprise';
   if (issuer === GITLAB_ISSUER) return 'gitlab';
+  if (issuer.replace(/\/+$/, '') === BUILDKITE_ISSUER) return 'buildkite';
   if (isGiteaIssuer(issuer)) return 'gitea';
   if (isForgejoIssuer(issuer)) return 'forgejo';
   return 'generic';
@@ -111,6 +121,17 @@ export function buildClaims(family: IssuerFamily, f: TrustFields): Record<string
       if (f.branch.trim() && f.branch.trim() !== '*') claims.ref = `refs/heads/${f.branch.trim()}`;
       return claims;
     }
+    case 'buildkite': {
+      // A UUID pins the *_id claim, which Buildkite never reuses; anything else is a slug.
+      const organization = f.organization.trim();
+      const pipeline = f.pipeline.trim();
+      const claims: Record<string, string> = {};
+      if (organization) claims[UUID.test(organization) ? 'organization_id' : 'organization_slug'] = organization;
+      if (pipeline) claims[UUID.test(pipeline) ? 'pipeline_id' : 'pipeline_slug'] = pipeline;
+      if (f.branch.trim() && f.branch.trim() !== '*') claims.build_branch = f.branch.trim();
+      for (const [k, v] of Object.entries(parseClaims(f.claims))) if (!(k in claims)) claims[k] = v;
+      return claims;
+    }
     case 'kubernetes':
       return { sub: `system:serviceaccount:${f.namespace.trim()}:${f.serviceAccount.trim()}` };
     case 'generic':
@@ -128,6 +149,11 @@ export function missingClaims(family: IssuerFamily, f: TrustFields): string | nu
       return f.repository.trim().includes('/') ? null : 'the repository, as owner/name';
     case 'gitlab':
       return f.projectPath.trim() ? null : 'the project path, as group/project';
+    case 'buildkite':
+      // A policy pinned by its subject alone (made before Buildkite was built in) stays valid as it is.
+      return (f.organization.trim() && f.pipeline.trim()) || 'sub' in parseClaims(f.claims)
+        ? null
+        : 'the Buildkite organization and pipeline';
     case 'kubernetes':
       return f.namespace.trim() && f.serviceAccount.trim() ? null : 'the namespace and service account';
     case 'generic':
@@ -158,6 +184,25 @@ export function claimsToFields(family: IssuerFamily, claims: Record<string, stri
       f.projectPath = claims.project_path ?? '';
       f.branch = claims.ref ?? '';
       return f;
+    case 'buildkite': {
+      // Keep every claim: the ones the fields cannot show go in the other claims, so saving changes nothing.
+      const rest = new Map(Object.entries(claims));
+      const take = (key: string, uuid: boolean): string | null => {
+        const value = rest.get(key);
+        if (value === undefined || UUID.test(value) !== uuid) return null;
+        rest.delete(key);
+        return value;
+      };
+      f.organization = take('organization_id', true) ?? take('organization_slug', false) ?? '';
+      f.pipeline = take('pipeline_id', true) ?? take('pipeline_slug', false) ?? '';
+      const branch = rest.get('build_branch');
+      if (branch !== undefined && branch !== '*') {
+        f.branch = branch;
+        rest.delete('build_branch');
+      }
+      f.claims = [...rest].map(([k, v]) => `${k}=${v}`).join('\n');
+      return f;
+    }
     case 'kubernetes': {
       const m = /^system:serviceaccount:([^:]+):([^:]+)$/.exec(claims.sub ?? '');
       if (m) {
@@ -254,6 +299,17 @@ steps:
         "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=${audience}" | jq -r .value)
       value=$(curl -sf -H "Authorization: Bearer $oidc" ${url} | jq -r .value)
       echo "::add-mask::$value"`,
+      };
+    case 'buildkite':
+      return {
+        title: 'In pipeline.yml (or use the Credroster Buildkite plugin)',
+        code: `# $$ stops Buildkite filling in the variables when the pipeline is uploaded.
+steps:
+  - label: Read ${specKey} from Credroster
+    command: |
+      oidc="$$(buildkite-agent oidc request-token --audience ${audience})"
+      value="$$(curl -sf -H "Authorization: Bearer $$oidc" ${url} | jq -r .value)"
+      printf '%s' "$$value" | buildkite-agent redactor add`,
       };
     case 'kubernetes':
       return {

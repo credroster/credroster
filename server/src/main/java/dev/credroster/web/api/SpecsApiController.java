@@ -72,7 +72,8 @@ public class SpecsApiController {
 
     /**
      * The admin's instructions for the spec come first in every guide. Some sources already put them in their own
-     * steps (API keys, Cloudflare); the others (GitHub, GitLab, Gitea, Forgejo) do not, so add them here.
+     * steps (API keys, Cloudflare, Buildkite, OpenBao and Vault, Pocket ID, Atlassian); the others (GitHub, GitLab,
+     * Gitea, Forgejo) do not, so add them here.
      */
     static List<GuideStep> withInstructions(CredentialSpec spec, List<GuideStep> steps) {
         String text = spec.instructions();

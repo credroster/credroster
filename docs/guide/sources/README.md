@@ -1,7 +1,8 @@
 # Sources
 
-A source is the service a credential belongs to: GitHub, GitLab, Gitea, Forgejo, Cloudflare, or any HTTP API that takes
-a key.
+A source is the service a credential belongs to: GitHub, GitLab, Gitea, Forgejo, Cloudflare, Buildkite, OpenBao or
+HashiCorp Vault, Pocket ID, Atlassian, or any HTTP API that takes a key. A static secret, which no service can check,
+has a source too.
 Each credential spec names one source, and the source decides how Credroster checks a credential for that spec.
 
 | Source | Id | What Credroster can check | Guide |
@@ -11,6 +12,11 @@ Each credential spec names one source, and the source decides how Credroster che
 | [Gitea](gitea.md) | `gitea` | The token works and which Gitea account it belongs to (attested: Gitea cannot report scopes or expiry). Cannot revoke at Gitea | [gitea.md](gitea.md) |
 | [Forgejo](forgejo.md) | `forgejo` | The token works, which Forgejo account it belongs to, and, on a recent Forgejo, its exact scopes (otherwise attested). Forgejo reports no expiry. Cannot revoke at Forgejo | [forgejo.md](forgejo.md) |
 | [Cloudflare](cloudflare.md) | `cloudflare` | The token works and its expiry; its exact permission groups when the token has API Tokens Read (otherwise attested). Cannot revoke at Cloudflare | [cloudflare.md](cloudflare.md) |
+| [Buildkite](buildkite.md) | `buildkite` | The token works, its exact scopes, its expiry, and which Buildkite user it belongs to. Revokes at Buildkite | [buildkite.md](buildkite.md) |
+| [OpenBao and HashiCorp Vault](openbao-vault.md) | `openbao`, `vault` | The token works, its exact policies (its own and its identity's), its expiry, and its entity. Revokes at the server | [openbao-vault.md](openbao-vault.md) |
+| [Pocket ID](pocket-id.md) | `pocket-id` | The API key works and which user it belongs to; its exact permissions and expiry when it has `account:api-keys` and is its account's only key (otherwise attested). Pocket ID 3.0 or later. Cannot revoke at Pocket ID | [pocket-id.md](pocket-id.md) |
+| [Atlassian](atlassian.md) | `atlassian` | The API token (classic or scoped) works and which Atlassian account it belongs to (attested: Atlassian cannot report scopes or expiry). Cannot revoke at Atlassian | [atlassian.md](atlassian.md) |
+| [Static secrets](static.md) | `static` | Nothing: the value is stored and served without any check (attested). Cannot revoke at a source | [static.md](static.md) |
 | [API key sources](api-key.md) | `apikey:<key>`, and the original `apikey` | The key works (a probe request succeeds). One source per service, from 25 presets (OpenAI, Datadog, Cloudflare, ...) or your own settings | [api-key.md](api-key.md) |
 
 Admins configure sources on **Secrets → Sources** and define specs on **Secrets → Specs**.
@@ -51,10 +57,10 @@ Further rules:
 ## Revoking at the source
 
 Revoking a credential in Credroster always stops it being served and deletes its value. Where the source allows it,
-Credroster also revokes it there: GitHub (requested through GitHub's revocation API; the next check confirms it), GitLab
-(confirmed), and API key sources with a `revokeUrl`. A value replaced by a newer one is revoked at the source too,
-unless its spec's **Revoke replaced values** switch is off. Each revoked value says what happened at the source; when
-it could not be revoked there, revoke it yourself at the source.
+Credroster also revokes it there: GitHub (requested through GitHub's revocation API; the next check confirms it), GitLab,
+Buildkite, OpenBao and Vault (confirmed), and API key sources with a `revokeUrl`. A value replaced by a newer one is
+revoked at the source too, unless its spec's **Revoke replaced values** switch is off. Each revoked value says what
+happened at the source; when it could not be revoked there, revoke it yourself at the source.
 
 Active and degraded credentials are checked again every 6 hours (`credroster.validation.interval`, an ISO-8601
 duration such as `PT6H`).
@@ -84,13 +90,14 @@ infrastructure change. The pin is the backstop for a change that skips that revi
 ## Verified and attested
 
 - **Verified**: the source reported the credential's scopes and they match the spec. GitHub classic tokens, GitLab
-  tokens, tokens from a recent Forgejo and Cloudflare tokens with API Tokens Read can be verified, so only GitHub,
-  GitLab, Forgejo and Cloudflare specs have scopes; the spec form hides them for other sources.
+  tokens, tokens from a recent Forgejo, Cloudflare tokens with API Tokens Read, Buildkite tokens, OpenBao and Vault
+  tokens, and Pocket ID keys that can list their account's keys can be verified, so only those sources' specs have
+  scopes; the spec form hides them for other sources.
 - **Attested**: the source confirmed the credential works but cannot say what it may do. The person adding it vouches
   that it matches the spec. For GitHub, a spec accepts attested credentials (fine-grained tokens) only when **Accept
   credentials the source cannot verify** is switched on; the same switch decides for a Forgejo that cannot report a
-  token's scopes and for a Cloudflare token without API Tokens Read. Gitea and API key specs always accept them,
-  since nothing else is possible.
+  token's scopes, for a Cloudflare token without API Tokens Read and for a Pocket ID key that cannot report its
+  permissions. Gitea, Atlassian, static secret and API key specs always accept them, since nothing else is possible.
 
 ## Which addresses sources may call
 

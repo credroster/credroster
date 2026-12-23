@@ -28,6 +28,7 @@ import dev.credroster.web.api.ApiDtos.PersonImpactDto;
 import dev.credroster.exchange.DependencyService;
 import dev.credroster.web.api.ApiDtos.ScopesDto;
 import dev.credroster.web.api.ApiDtos.ScopeGroupDto;
+import dev.credroster.web.api.ApiDtos.SuggestionGroupDto;
 import dev.credroster.source.CredentialSource;
 import dev.credroster.source.Capability;
 import io.micronaut.http.annotation.Delete;
@@ -214,7 +215,7 @@ public class AdminApiController {
     /** What a spec's scope picker offers for this source: grouped known scopes, or none when it cannot check. */
     static ScopesDto scopes(CredentialSource source) {
         if (!source.descriptor().supports(Capability.INTROSPECT_SCOPES)) {
-            return new ScopesDto(false, List.of());
+            return new ScopesDto(false, List.of(), List.of());
         }
         Map<String, List<String>> groups = source.scopeGroups();
         java.util.Set<String> grouped = new java.util.HashSet<>(groups.keySet());
@@ -226,7 +227,11 @@ public class AdminApiController {
         if (!alone.isEmpty()) {
             out.add(new ScopeGroupDto(null, alone));
         }
-        return new ScopesDto(true, out);
+        List<SuggestionGroupDto> suggestions = new java.util.ArrayList<>();
+        if (out.isEmpty()) {
+            source.scopeSuggestions().forEach((label, names) -> suggestions.add(new SuggestionGroupDto(label, names)));
+        }
+        return new ScopesDto(true, out, suggestions);
     }
 
     // ---- users ----

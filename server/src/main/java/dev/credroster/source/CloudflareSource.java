@@ -49,6 +49,9 @@ public class CloudflareSource implements CredentialSource {
     private static final SourceDescriptor DESCRIPTOR = new SourceDescriptor(ID, "Cloudflare", CredentialKind.API_KEY,
             Set.of(Capability.GUIDED_DEEPLINK, Capability.INTROSPECT_SCOPES, Capability.READ_EXPIRY), Set.of());
 
+    /** Permission group names by where they apply (User, Account, Zone), for the scope picker. */
+    static final Map<String, List<String>> PERMISSION_GROUPS = permissionGroups();
+
     private final SourceHttp http;
     private final ObjectMapper json;
 
@@ -60,6 +63,36 @@ public class CloudflareSource implements CredentialSource {
     @Override
     public SourceDescriptor descriptor() {
         return DESCRIPTOR;
+    }
+
+    @Override
+    public Map<String, List<String>> scopeSuggestions() {
+        return PERMISSION_GROUPS;
+    }
+
+    /** Reads {@code cloudflare-permission-groups.txt}: {@code ## Group} lines, then one name per line. */
+    private static Map<String, List<String>> permissionGroups() {
+        Map<String, List<String>> groups = new java.util.LinkedHashMap<>();
+        try (java.io.InputStream in = CloudflareSource.class.getResourceAsStream("cloudflare-permission-groups.txt")) {
+            if (in == null) {
+                return Map.of();
+            }
+            List<String> current = null;
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                String text = line.strip();
+                if (text.startsWith("## ")) {
+                    current = new ArrayList<>();
+                    groups.put(text.substring(3).strip(), current);
+                } else if (!text.isEmpty() && !text.startsWith("#") && current != null && !current.contains(text)) {
+                    current.add(text);
+                }
+            }
+        } catch (IOException e) {
+            return Map.of();
+        }
+        Map<String, List<String>> frozen = new java.util.LinkedHashMap<>();
+        groups.forEach((group, names) -> frozen.put(group, List.copyOf(names)));
+        return java.util.Collections.unmodifiableMap(frozen);
     }
 
     @Override

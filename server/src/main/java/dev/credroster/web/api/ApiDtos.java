@@ -205,10 +205,15 @@ public final class ApiDtos {
 
     /**
      * Whether specs for a source have scopes, and which. {@code groups}: a parent scope ({@code null} for scopes that
-     * stand alone) with the scopes it includes. Empty groups with {@code checked} true mean free-form scopes.
+     * stand alone) with the scopes it includes. Empty groups with {@code checked} true mean free-form scopes, for which
+     * {@code suggestions} may offer names by group.
      */
     @Serdeable
-    public record ScopesDto(boolean checked, List<ScopeGroupDto> groups) {
+    public record ScopesDto(boolean checked, List<ScopeGroupDto> groups, List<SuggestionGroupDto> suggestions) {
+    }
+
+    @Serdeable
+    public record SuggestionGroupDto(String label, List<String> scopes) {
     }
 
     @Serdeable
