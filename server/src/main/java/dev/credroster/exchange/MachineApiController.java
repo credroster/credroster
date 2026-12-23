@@ -8,6 +8,7 @@ import dev.credroster.credential.Credential;
 import dev.credroster.credential.CredentialService;
 import dev.credroster.spec.CredentialSpec;
 import dev.credroster.spec.CredentialSpecService;
+import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.annotation.Controller;
@@ -21,7 +22,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,6 +33,9 @@ import java.util.UUID;
  * {@link MachineAuthenticationFetcher} (an exchange token or a workload's OIDC token) and guarded by
  * {@code @Secured(MACHINE)}; {@link MachineCallers} turns the request's {@link Authentication} into the acting caller,
  * which for a workload token is where the trust-policy match (and its 403) happens.
+ *
+ * <p>A person's CLI session also reads their teams' shared credentials. For a spec, their own value comes first; with
+ * none, the one team that holds one; several teams and no own value is a 409 until {@code ?team=<key>} picks one.
  */
 @Tag(name = "Credentials")
 @Controller("/api/v1/credentials")
@@ -50,26 +56,62 @@ public class MachineApiController {
         this.callers = callers;
     }
 
+    /**
+     * {@code owner} and {@code teams} are for a person's CLI session: {@code owner} is {@code self} for their own
+     * value, a team's key for the one team's value served, and null when several teams hold one; {@code teams} lists
+     * the keys of the teams that hold one. Both are empty for applications and workloads.
+     */
     @Serdeable
-    public record SpecSummary(String specId, String key, String name, String source, boolean available) {
+    public record SpecSummary(String specId, String key, String name, String source, boolean available,
+                              @Nullable String owner, List<String> teams) {
     }
 
+    /** {@code owner}: {@code self} or the team's key for a person's CLI session; null for applications and workloads. */
     @Serdeable
     public record CredentialValue(String specId, String specKey, String specName, String value, String verification,
-                                  Instant expiry) {
+                                  Instant expiry, @Nullable String owner) {
     }
 
     @Operation(summary = "List the specs this token may read and whether a credential is available for each")
     @Get
     public List<SpecSummary> list(HttpRequest<?> request, Authentication authentication) {
         MachineCaller auth = callers.resolve(authentication, request);
-        return auth.specIds().stream().map(id -> specs.get(auth.organization().id(), id))
-                .sorted(java.util.Comparator.comparing(CredentialSpec::name))
-                .map(spec -> new SpecSummary(spec.id().toString(), spec.key(), spec.name(), spec.source(),
-                        // A person's list is what they hold, so each one is available without reading it.
-                        auth.isPerson()
-                                || credentials.serve(auth.organization(), auth.user().id(), spec.id()).isPresent()))
-                .toList();
+        if (!auth.isPerson()) {
+            noTeamSelector(request);
+            return auth.specIds().stream().map(id -> specs.get(auth.organization().id(), id))
+                    .sorted(java.util.Comparator.comparing(CredentialSpec::name))
+                    .map(spec -> new SpecSummary(spec.id().toString(), spec.key(), spec.name(), spec.source(),
+                            credentials.serve(auth.organization(), auth.user().id(), spec.id()).isPresent(), null,
+                            List.of()))
+                    .toList();
+        }
+        // A person's list is what they and their teams hold, so each one is available without reading it.
+        java.util.Set<UUID> own = credentials.heldSpecIds(auth.organization().id(), auth.user().id());
+        Map<UUID, java.util.Set<UUID>> byTeam = new java.util.LinkedHashMap<>();
+        auth.teams().keySet().forEach(t -> byTeam.put(t, credentials.heldSpecIds(auth.organization().id(), t)));
+        String teamKey = request.getParameters().get("team");
+        UUID only = teamKey == null ? null : memberTeam(auth, teamKey, "the list");
+        List<SpecSummary> out = new ArrayList<>();
+        for (UUID id : auth.specIds()) {
+            CredentialSpec spec = specs.get(auth.organization().id(), id);
+            List<String> holders = byTeam.entrySet().stream().filter(e -> e.getValue().contains(id))
+                    .map(e -> auth.teams().get(e.getKey())).sorted().toList();
+            String owner;
+            if (only != null) {
+                if (!byTeam.get(only).contains(id)) {
+                    continue;
+                }
+                owner = auth.teams().get(only);
+            } else if (own.contains(id)) {
+                owner = "self";
+            } else {
+                owner = holders.size() == 1 ? holders.getFirst() : null;
+            }
+            out.add(new SpecSummary(spec.id().toString(), spec.key(), spec.name(), spec.source(), true, owner,
+                    holders));
+        }
+        out.sort(java.util.Comparator.comparing(SpecSummary::name));
+        return out;
     }
 
     @Operation(summary = "Read the current credential for a spec, by its key (or id)")
@@ -89,14 +131,20 @@ public class MachineApiController {
             throw CredrosterException.forbidden("this token may not read that credential spec");
         }
         CredentialSpec resolved = allowed.get();
-        CredentialService.ServedCredential served = credentials.serve(auth.organization(), auth.user().id(),
-                        resolved.id())
-                .orElseThrow(() -> CredrosterException.notFound("active credential for " + resolved.name()));
+        if (!auth.isPerson()) {
+            noTeamSelector(request);
+        }
+        UUID ownerId = auth.isPerson() ? owner(auth, request, resolved, spec) : auth.user().id();
+        String teamKey = auth.teams().get(ownerId);
+        CredentialService.ServedCredential served = credentials.serve(auth.organization(), ownerId, resolved.id())
+                .orElseThrow(() -> CredrosterException.notFound("active credential for " + resolved.name()
+                        + (teamKey == null ? "" : " held by the team " + teamKey)));
         Credential c = served.credential();
         if (auth.isPerson()) {
             audit.record(AuditEvent.of(auth.organization().id(), AuditAction.CREDENTIAL_READ)
-                    .actor(auth.user().id()).subject(auth.user().id()).target("credential", c.id())
-                    .with("application", auth.application()).with("via", "session").detail(auth.application()));
+                    .actor(auth.user().id()).subject(ownerId).target("credential", c.id())
+                    .with("application", auth.application()).with("via", "session").with("team", teamKey)
+                    .detail(auth.application() + (teamKey == null ? "" : " for the team " + teamKey)));
         } else if (auth.workloadTrustId() != null) {
             audit.record(AuditEvent.of(auth.organization().id(), AuditAction.CREDENTIAL_READ)
                     .subject(auth.user().id()).workload(auth.workloadTrustId()).target("credential", c.id())
@@ -108,8 +156,51 @@ public class MachineApiController {
         }
         return HttpResponse.ok(new CredentialValue(resolved.id().toString(), resolved.key(), resolved.name(),
                         served.value().reveal(), c.verification() == null ? null : c.verification().name(),
-                        c.expiry()))
+                        c.expiry(), auth.isPerson() ? (teamKey == null ? "self" : teamKey) : null))
                 .header("Cache-Control", "no-store");
+    }
+
+    /**
+     * Whose value a person's CLI session reads: the team {@code ?team=} names (they must be in it); else their own;
+     * else the one team of theirs that holds one. Several teams and no own value is a 409 naming them.
+     */
+    private UUID owner(MachineCaller auth, HttpRequest<?> request, CredentialSpec resolved, String asked) {
+        String teamKey = request.getParameters().get("team");
+        if (teamKey != null) {
+            return memberTeam(auth, teamKey, asked);
+        }
+        UUID orgId = auth.organization().id();
+        if (credentials.heldSpecIds(orgId, auth.user().id()).contains(resolved.id())) {
+            return auth.user().id();
+        }
+        List<Map.Entry<UUID, String>> holders = auth.teams().entrySet().stream()
+                .filter(e -> credentials.heldSpecIds(orgId, e.getKey()).contains(resolved.id()))
+                .sorted(Map.Entry.comparingByValue()).toList();
+        if (holders.size() > 1) {
+            throw CredrosterException.conflict("several of your teams hold " + resolved.key() + ": "
+                    + String.join(", ", holders.stream().map(Map.Entry::getValue).toList())
+                    + ". Choose one with ?team=<key> (--team in the CLI).");
+        }
+        if (holders.isEmpty()) {
+            throw CredrosterException.notFound("active credential for " + resolved.name());
+        }
+        return holders.getFirst().getKey();
+    }
+
+    /** The team the person names with {@code ?team=}; 403 (audited) if they are not in it or it does not exist. */
+    private UUID memberTeam(MachineCaller auth, String teamKey, String asked) {
+        return auth.teams().entrySet().stream().filter(e -> e.getValue().equals(teamKey)).map(Map.Entry::getKey)
+                .findFirst().orElseGet(() -> {
+                    refused(auth, asked, "not in the team " + teamKey);
+                    throw CredrosterException.forbidden("you are not in the team " + teamKey);
+                });
+    }
+
+    private static void noTeamSelector(HttpRequest<?> request) {
+        if (request.getParameters().get("team") != null) {
+            throw CredrosterException.invalid("?team= is for a person's CLI session; this token reads as "
+                    + "its own identity");
+        }
     }
 
     private void refused(MachineCaller auth, String spec, String reason) {

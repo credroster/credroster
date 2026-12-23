@@ -43,6 +43,14 @@ The report opens straight away, and later from **Report** on the person's row. I
   policies**).
 - Every credential with what happened at its source, and every token.
 
+## Ending someone's sessions
+
+To sign someone out without offboarding them, open the **⋮** menu on their row on **People and workloads → Users** and
+choose **End sessions**. Their browser sessions and CLI sessions end, and nothing else changes: their credentials,
+tokens and admin rights stay. The next time they sign in, Credroster reads their groups from the identity provider
+again. Use it after removing someone from a group (an admin group, for example) when changes would otherwise wait for
+their session to end. You cannot end your own sessions this way: log out instead. It is audited as `SESSIONS_ENDED`.
+
 ## Identities
 
 Identities (the service identities that workloads and applications act as) are not offboarded and cannot be deleted; they

@@ -54,7 +54,7 @@ export function OrgLayout() {
   };
 
   return (
-    <OrgStateContext.Provider value={{ ctx, as, link }}>
+    <OrgStateContext.Provider value={{ ctx, as, link, canManage: ctx.acting?.canManage ?? true }}>
       <Shell />
     </OrgStateContext.Provider>
   );
@@ -121,8 +121,21 @@ function Shell() {
 
       <AppShell.Main>
         {ctx.acting && (
-          <Alert color="blue" mb="md" title="Acting as an identity">
-            You are acting as <strong>{ctx.acting.name}</strong>.{' '}
+          <Alert
+            color="blue"
+            mb="md"
+            title={ctx.acting.kind === 'TEAM' ? 'A team’s credentials' : 'Acting as an identity'}
+          >
+            {ctx.acting.kind === 'TEAM' ? (
+              <>
+                You are looking at the shared credentials of the team <strong>{ctx.acting.name}</strong>
+                {ctx.acting.canManage ? '.' : ': as a member you can read them; its team admins change them.'}{' '}
+              </>
+            ) : (
+              <>
+                You are acting as <strong>{ctx.acting.name}</strong>.{' '}
+              </>
+            )}
             <Anchor component={Link} to={link('', null)}>
               Stop
             </Anchor>

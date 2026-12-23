@@ -6,6 +6,7 @@ import dev.credroster.audit.AuditService;
 import dev.credroster.common.CredrosterException;
 import dev.credroster.org.OrganizationUser;
 import dev.credroster.org.Principal;
+import dev.credroster.team.TeamMembership;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.transaction.annotation.Transactional;
 import jakarta.inject.Singleton;
@@ -27,8 +28,9 @@ import java.util.stream.Collectors;
 
 /**
  * What the identity provider wrote over SCIM besides the people themselves: which people it provisions (with its own
- * id for them, the {@code externalId}), and its groups with their members. Groups grant nothing in Credroster; they are
- * kept so the identity provider reads back what it wrote and its sync settles.
+ * id for them, the {@code externalId}), and its groups with their members, kept so the identity provider reads back
+ * what it wrote and its sync settles. A group whose name the team rule matches is a team's: the team follows it by id,
+ * and its members are the team's members ({@link TeamMembership}). Other groups grant nothing.
  */
 @Singleton
 public class ScimDirectory {
@@ -42,9 +44,11 @@ public class ScimDirectory {
     private final ScimGroupMemberRepository members;
     private final AuditService audit;
     private final Clock clock;
+    private final TeamMembership teams;
 
     public ScimDirectory(ScimUserRepository users, ScimGroupRepository groups, ScimGroupMemberRepository members,
-                         AuditService audit, Clock clock) {
+                         AuditService audit, Clock clock, TeamMembership teams) {
+        this.teams = teams;
         this.users = users;
         this.groups = groups;
         this.members = members;
@@ -139,6 +143,7 @@ public class ScimDirectory {
         audit.record(AuditEvent.of(actor.org().id(), AuditAction.SCIM_GROUP_CREATED).actor(actor.user().id())
                 .target("group", group.id()).with("name", displayName).with("members", saved.size())
                 .detail(displayName));
+        teams.scimGroupChanged(actor.org().id(), actor.user().id(), group.id(), displayName, saved);
         return new Group(group, saved);
     }
 
@@ -156,6 +161,9 @@ public class ScimDirectory {
         boolean sameMembers = Set.copyOf(wanted).equals(Set.copyOf(current.members()));
         if (sameMembers && displayName.equals(group.displayName())
                 && Objects.equals(newExternalId, group.externalId())) {
+            // Identity providers resend whole groups on every sync, so a rule set since the last change still finds
+            // its teams here.
+            teams.scimGroupChanged(actor.org().id(), actor.user().id(), group.id(), displayName, current.members());
             return current;
         }
         ScimGroup updated = groups.update(group.with(newExternalId, displayName, clock.instant()));
@@ -167,11 +175,13 @@ public class ScimDirectory {
         audit.record(AuditEvent.of(actor.org().id(), AuditAction.SCIM_GROUP_UPDATED).actor(actor.user().id())
                 .target("group", group.id()).with("name", displayName).with("members", saved.size())
                 .detail(displayName));
+        teams.scimGroupChanged(actor.org().id(), actor.user().id(), group.id(), displayName, saved);
         return new Group(updated, saved);
     }
 
     @Transactional
     public void delete(Principal actor, Group group) {
+        teams.scimGroupDeleted(actor.org().id(), actor.user().id(), group.group().id(), group.group().displayName());
         members.deleteByGroupId(group.group().id());
         groups.deleteById(group.group().id());
         audit.record(AuditEvent.of(actor.org().id(), AuditAction.SCIM_GROUP_DELETED).actor(actor.user().id())

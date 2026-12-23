@@ -29,6 +29,10 @@ configure sources and settings, and manage identities. See [Keycloak](setup/keyc
 - An **identity** is a service identity for a team, an application or an agent. It never signs in. Any admin can add,
   read and revoke its credentials and give out access to it. Workloads and applications act as identities. An identity
   can be deactivated, never deleted, so the audit trail always has it.
+- A **team** comes from the identity provider: a group, or a claim of your own, in the sign-in token, or a SCIM group.
+  It owns **shared credentials** for accounts several people use. Its members read them; its **team admins**, members
+  that a global admin picked, add and rotate them. Who is in a team is only what the identity provider says. See
+  [teams and shared credentials](tasks/teams.md).
 
 ## Who can read values
 
@@ -39,10 +43,13 @@ roles allow.
 | Who | Can read a person's value? | Kept in check by |
 |---|---|---|
 | The person | Yes, their own, in the app or with the CLI. | Credroster's audit log records every read. |
+| A team's members | Not a person's value: only the team's shared credentials, while the identity provider says they are in the team. | The identity provider's groups or SCIM; every read is audited with who read it. |
 | A Credroster admin, or an admin API key | No: Credroster gives them no way to see it. Pointing a source somewhere else does not work either: each credential is pinned to the address it was added under, and after a change Credroster stops sending a person's value (no checks, no revocation) until that person confirms the new address. See [sources](sources/README.md#when-a-sources-address-changes). | Credroster's roles, the pin, and the audit log. |
 | Applications and workloads | Only the specs their exchange token or trust policy names, and only the values of the person or identity it acts for. | Exchange tokens and trust policies; every read is audited. |
 | Whoever operates the secret store | Yes, directly in the store. | The store's own access rules and audit log, not Credroster. See [restricting access to the store](setup/secret-stores.md#restricting-access-to-the-store). |
 | Whoever runs Credroster (the deployment, its configuration, its store credentials and cloud identity) | Yes: they can use Credroster's own access. | Your platform's access control. |
+
+Admins can read identities' and teams' values, as their owners: every read is audited.
 
 So keep the people who run the store and the server few, separate from Credroster's admins where you can, and audited.
 The [threat model](threat-model.md) goes through each part of a deployment and what it would give an attacker.
@@ -71,10 +78,10 @@ it into Credroster.
 - **One current value.** Adding a new value keeps the current one working until the new one passes its check; then the
   older values are revoked (also at the source, unless the spec turns that off) and deleted. A value that fails changes
   nothing. This is how a credential is rotated without a redeploy.
-- **One account per source.** A person's credentials for one source must all belong to the same account there. Two
+- **One account per source.** An owner's credentials for one source must all belong to the same account there. Two
   people holding the same account (a colleague's or a shared token) is allowed, but admins get a *shared source
-  account* [notice](tasks/notifications.md). Shared secrets, owned by a team rather than a person, are on the
-  [roadmap](../roadmap.md).
+  account* [notice](tasks/notifications.md). For an account several people use, give it to a
+  [team](tasks/teams.md) as a shared credential instead.
 - **Values are never in Credroster's database**: they are in the organization's [secret store](setup/secret-stores.md).
 
 ### States

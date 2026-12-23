@@ -71,11 +71,32 @@ to each, so a secret can be replaced but never read back.
 - name
 - email
 - organization
-- type: `PERSON` or `IDENTITY` (a service identity), or `SYSTEM` for the accounts Credroster keeps for its own automated
-  actors (never shown)
+- type: `PERSON`, `IDENTITY` (a service identity), `TEAM` (a team from the identity provider, which owns shared
+  credentials; see [Team](#team)), or `SYSTEM` for the accounts Credroster keeps for its own automated actors (never
+  shown)
 - status: active or deactivated (drives lifecycle management and revocation)
 - admin: flagged as an organization admin inside Credroster (in addition to the IdP admin role)
 - any other fields required for lifecycle management
+
+### Team
+
+A team owns shared credentials through an `OrganizationUser` of type `TEAM` with the same id, so every per-owner path
+(serving, replacing older values, the dependency map, notifications, the audit subject) works unchanged. What only a
+team has is in `team`: its `key` (for `?team=`), the identity provider's value the rule matched (`claim_value`), and the
+SCIM group it follows by id once a global admin linked one with that name (`scim_group_id`).
+
+- **The rule** (`team_settings`): on or off, the claim (null: the group claims) and an optional prefix. A team is created
+  the first time a matching value appears at sign-in or in a SCIM group (`TeamMembership`). SCIM never links a group to
+  a team by itself: a SCIM `displayName` has no path, so a nested or duplicate group could otherwise take over an
+  existing team. A global admin picks the group (`TeamService.followScim`).
+- **Membership is never stored as a grant.** It is worked out on each request: for a team that follows a SCIM group,
+  from that group's members (`scim_group_member`); for any other, from the session's claims (a CLI session keeps the
+  matched values of the browser session that approved it, `cli_session.team_claims`). `team_member_seen` records who
+  was last seen where, for display and reports only.
+- **Team admins** (`team_admin`) are assigned by global admins, count only while the person is a member, and are
+  removed when Credroster sees them leave (sign-in, SCIM, deactivation through the `UserDeactivated` event).
+- `Principal` carries the person's `TeamRoles` (member of, team admin of, the matched claim values); `AccessService`
+  lets members read a team's values and team admins and global admins manage them.
 
 ### Account
 
@@ -259,6 +280,12 @@ capabilities up front so the core never calls an operation an adapter does not s
    admin does not orphan it or trigger revocation.
 5. **Exchange token lifetime:** an organization can set a maximum expiry for exchange tokens, and token creation
    rejects anything longer. Lowering the maximum applies only to new tokens; existing tokens keep their expiry.
+6. **Teams come from the identity provider (December 2026).** Membership is what the sign-in claims (the group claims
+   or one custom claim) or a SCIM group say, never something Credroster stores; a SCIM group, once a global admin links
+   it, decides alone. Teams are created on first sight under a rule a global admin sets. Team admins are assigned by
+   global admins and count only while they are members; members only read shared credentials. A person's own value wins
+   on the machine API; several teams and no own value is a `409` until `?team=` picks one. Teams have no exchange
+   tokens. Specs stay global. The plan and its trade-offs are kept outside this repository.
 
 ## Open Questions
 

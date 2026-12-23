@@ -38,6 +38,7 @@ cover what those cannot: real clouds, real providers, a real browser, and how th
 | [20-access-reviews](20-access-reviews/) | Start, answer, answer for others, deadline revoke and flag, cancel | 00, 09 | |
 | [21-audit-export](21-audit-export/) | Audit filters and exports, a read-only key, HTTP and syslog streams, retention | 00 | |
 | [22-cli](22-cli/) | The `credroster` CLI: login, ls, get, env, run, refusals | 00, 09, 10, Go | |
+| [23-teams](23-teams/) | Teams from Keycloak groups, team admins, shared credentials in the app and the CLI, End sessions | 00, 09, 22, Go | |
 
 ## Conventions
 

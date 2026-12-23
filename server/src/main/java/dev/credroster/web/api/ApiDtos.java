@@ -27,7 +27,16 @@ public final class ApiDtos {
     // ---- inside the organization ----
 
     @Serdeable
-    public record ActingAs(String id, String name) {
+    /**
+     * Who the page acts as. {@code kind} is IDENTITY or TEAM; {@code canManage} says whether the signed-in person may add,
+     * rotate and revoke its values (a team's members only read them).
+     */
+    public record ActingAs(String id, String name, String kind, boolean canManage) {
+    }
+
+    /** A team the signed-in person is in, for the navigation and the credentials page. */
+    @Serdeable
+    public record ContextTeam(String id, String key, String name, boolean teamAdmin) {
     }
 
     @Serdeable
@@ -37,7 +46,9 @@ public final class ApiDtos {
                           /** Admin notices waiting to be looked at, for the banner; always 0 for people who are not admins. */
                           long openNotices,
                           /** This build's version, and where its source is (see credroster.source-url). */
-                          String version, String sourceUrl) {
+                          String version, String sourceUrl,
+                          /** The teams the person is in, as the identity provider says for this session. */
+                          List<ContextTeam> teams) {
     }
 
     @Serdeable
@@ -223,7 +234,7 @@ public final class ApiDtos {
 
     @Serdeable
     public record UserDto(String id, String name, @Nullable String email, String type, String status, boolean active,
-                          boolean identity, boolean admin) {
+                          boolean identity, boolean admin, boolean you) {
     }
 
     @Serdeable

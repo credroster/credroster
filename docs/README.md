@@ -51,6 +51,8 @@ and what an attacker gets from each part of a deployment.
   and the GitLab template, with the job's OIDC token.
 - [Workload identity](guide/tasks/workload-identity.md): identities, trust policies and issuers, so CI jobs, pods and
   agents read credentials with their own identity token.
+- [Teams and shared credentials](guide/tasks/teams.md): teams from your identity provider's groups or SCIM, credentials
+  a team owns, team admins, and reading them from the CLI.
 - [Offboarding](guide/tasks/offboarding.md): when someone leaves, revoke everything they hold and see what needs a new
   owner.
 - [Responding to a leak](guide/tasks/leaks.md): paste a leaked value to see whose it is and what uses it, then revoke

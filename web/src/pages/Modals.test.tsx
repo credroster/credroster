@@ -34,6 +34,7 @@ const member: Context = {
   openNotices: 0,
   version: '0.1.0',
   sourceUrl: 'https://github.com/credroster/credroster',
+  teams: [],
 };
 const admin: Context = { ...member, admin: true };
 
@@ -150,6 +151,7 @@ describe('navigation', () => {
     expect(links).toEqual([
       'Credentials',
       'Exchange tokens',
+      'Teams',
       'Specs',
       'Sources',
       'Secret store',
@@ -158,6 +160,7 @@ describe('navigation', () => {
       'Admins',
       'Provisioning',
       'Identities',
+      'Team rule',
       'Issuers',
       'Audit log',
       'Access reviews',
@@ -764,6 +767,37 @@ describe('admin modals', () => {
       name: '',
       admin: true,
     });
+  });
+
+  it("ends a person's sessions from the row menu, but not your own", async () => {
+    const person = (id: string, name: string, you = false): User => ({
+      id,
+      name,
+      email: `${id}@example.com`,
+      type: 'PERSON',
+      status: 'ACTIVE',
+      active: true,
+      identity: false,
+      admin: you,
+      you,
+    });
+    const { calls } = mockApi({
+      'GET /api/context': admin,
+      'GET /api/admin/users': [person('me', 'Rhea', true), person('u1', 'Sam')],
+      'POST /api/admin/users/u1/end-sessions': { browserSessions: 1, cliSessions: 2 },
+    });
+    app('/admin/users');
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions for Rhea' }));
+    expect(await screen.findByRole('menuitem', { name: 'Remove admin' })).toBeDisabled();
+    expect(screen.queryByRole('menuitem', { name: 'End sessions' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Sam' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'End sessions' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'End sessions' }));
+    await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/admin/users/u1/end-sessions')).toBe(true));
+    expect(await screen.findByText('Ended 1 browser and 2 CLI sessions.')).toBeInTheDocument();
   });
 
   it('lists only people on the Users page: identities have their own page', async () => {

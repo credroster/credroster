@@ -21,7 +21,8 @@ export function PageHeader({
           </Text>
         )}
       </div>
-      {action}
+      {/* A long description must not squeeze the action. */}
+      {action && <div style={{ flexShrink: 0 }}>{action}</div>}
     </Group>
   );
 }

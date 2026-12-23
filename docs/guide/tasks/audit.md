@@ -59,7 +59,7 @@ in the server log.
 | `CREDENTIAL_REPLACED` | An older value was revoked because a newer one passed its check | info | `by`, `reason` |
 | `CREDENTIAL_REVEALED` | A person was shown a credential's value | notice | — |
 | `CREDENTIAL_DESTINATION_CONFIRMED` | A credential's owner agreed to send it to its source's new address | notice | `source`, `hosts` |
-| `CREDENTIAL_READ` | An application, workload or CLI session read a credential's value | info | `application`, `via` |
+| `CREDENTIAL_READ` | An application, workload or CLI session read a credential's value | info | `application`, `via`, `team` |
 | `CREDENTIAL_READ_REFUSED` | A known caller was refused a credential: a token outside its specs, a revoked or expired token or CLI session, a workload token no trust policy accepts, or a reveal of someone else's value | warning | `application`, `via`, `spec`, `reason` |
 | `CREDENTIAL_REVOKED` | A credential was revoked in Credroster | warning | `sourceRevocation` |
 | `EXCHANGE_TOKEN_CREATED` | An exchange token was created | info | `application`, `expiry` |
@@ -72,8 +72,8 @@ in the server log.
 | `PERSON_ADDED` | An admin added a person | notice | `email`, `admin` |
 | `USER_PROVISIONED` | A person was added on first sign-in or through SCIM | notice | `email` |
 | `USER_ADMIN_CHANGED` | A person was made an admin, or stopped being one | notice | `admin` |
-| `USER_RENAMED` | A person or identity was renamed | notice | `name` |
-| `USER_STATUS_CHANGED` | A person or identity was deactivated or reactivated | notice | `status` |
+| `USER_RENAMED` | A person, identity or team was renamed | notice | `name` |
+| `USER_STATUS_CHANGED` | A person, identity or team was deactivated or reactivated | notice | `status` |
 | `IDENTITY_CREATED` | An identity was created | notice | `name` |
 | `USER_OFFBOARDED` | A person was offboarded | warning | `credentials`, `tokens`, `applications`, `manualRevocations` |
 | `SCIM_TOKEN_GENERATED` | The SCIM token was generated | notice | — |
@@ -82,6 +82,13 @@ in the server log.
 | `SCIM_GROUP_CREATED` | The identity provider created a group over SCIM | info | `name`, `members` |
 | `SCIM_GROUP_UPDATED` | The identity provider changed a group over SCIM | info | `name`, `members` |
 | `SCIM_GROUP_DELETED` | The identity provider deleted a group over SCIM | info | `name` |
+| `SESSIONS_ENDED` | An admin ended a person's browser and CLI sessions | warning | `browserSessions`, `cliSessions` |
+| `TEAM_SETTINGS_CHANGED` | The rule for what makes a team was changed | notice | `enabled`, `claim`, `prefix` |
+| `TEAM_CREATED` | A team was created from a value the identity provider sent | notice | `team`, `value`, `source` |
+| `TEAM_SCIM_LINKED` | A global admin linked a team to a SCIM group, or it stopped following one (unlinked, or the group was deleted) | notice | `team`, `group`, `linked` |
+| `TEAM_MEMBERSHIP_CHANGED` | A person joined or left a team, as the identity provider says | info | `team`, `change`, `source` |
+| `TEAM_ADMIN_ASSIGNED` | A person was made a team admin | notice | `team` |
+| `TEAM_ADMIN_REMOVED` | A person stopped being a team admin | notice | `team`, `reason` |
 | `LEAK_CHECKED` | A value was looked up as leaked | depends | `credentialsMatched`, `tokenMatched` |
 | `SPEC_CREATED` | A spec was created | notice | `spec`, `name` |
 | `SPEC_UPDATED` | A spec was changed | notice | `name`, `scopes`, `allowUnverified`, `revokeReplaced` |

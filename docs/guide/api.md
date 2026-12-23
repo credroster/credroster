@@ -36,11 +36,17 @@ A workload whose token matches several trust policies adds `?policy=<name>`.
 | `401` | The token is missing, unknown, expired, or cannot be trusted; its trust policy is disabled; or the exchange token's owner is deactivated |
 | `403` | The token may not read this spec: no trust policy matches, the token is older than the policy allows, the workload's identity is deactivated, or the spec is not covered (a key that names no spec answers the same, so a token cannot find out which keys exist) |
 | `404` | The token may read the spec, but there is no active credential for it |
-| `409` | Several trust policies match; name one with `?policy=` |
+| `409` | Several trust policies match; name one with `?policy=`. For a CLI session: several of the person's teams hold the spec and they hold none; name one with `?team=` |
 
 The [`credroster` CLI](tasks/cli.md) wraps these two calls, with an exchange token, a workload's OIDC token, or a CLI
-session (`css_...`) from signing in with the browser. A CLI session reads the credentials its person holds: the list
-is those, and a spec they hold nothing for is `404`.
+session (`css_...`) from signing in with the browser. A CLI session reads the credentials its person holds and the
+shared credentials of their [teams](tasks/teams.md): the list is those, and a spec none of them holds is `404`.
+
+For a CLI session, the person's own value comes first; with none, the one team's that holds one. `?team=<key>` reads
+that team's value instead (`403` if the person is not in it, `404` if it holds none), and on the list shows only that
+team's. A list entry adds `owner` (`self`, the team's key, or `null` when several teams hold one) and `teams` (the keys
+of the teams that hold one); a value adds `owner` (`self` or the team's key). Both are `null` or empty for exchange
+tokens and workloads, which refuse `?team=` with `400`.
 
 The CLI gets its session from `POST /api/v1/cli/session` with `{"code": "csc_...", "verifier": "..."}`: the one-time
 code a signed-in person approved on the web app's `/cli-login` page, and the PKCE verifier whose S256 challenge that
