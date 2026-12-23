@@ -4,7 +4,6 @@ import dev.credroster.audit.AuditAction;
 import dev.credroster.audit.AuditEvent;
 import dev.credroster.audit.AuditService;
 import dev.credroster.common.CredrosterException;
-import dev.credroster.job.JobQueue;
 import dev.credroster.org.AccessService;
 import dev.credroster.org.Organization;
 import dev.credroster.org.OrganizationUser;
@@ -44,7 +43,7 @@ public class CredentialService {
     private final SecretStoreRegistry stores;
     private final SourceRegistry sources;
     private final SourceConfigService sourceConfig;
-    private final JobQueue jobs;
+    private final CredentialChecks checks;
     private final AuditService audit;
     private final TransactionOperations<Connection> tx;
     private final Clock clock;
@@ -52,7 +51,7 @@ public class CredentialService {
 
     public CredentialService(CredentialRepository credentials, CredentialSpecService specs,
                              OrganizationUserRepository users, AccessService access, SecretStoreRegistry stores,
-                             SourceRegistry sources, SourceConfigService sourceConfig, JobQueue jobs,
+                             SourceRegistry sources, SourceConfigService sourceConfig, CredentialChecks checks,
                              AuditService audit, TransactionOperations<Connection> tx, Clock clock,
                              FingerprintService fingerprints, DestinationPins pins) {
         this.fingerprints = fingerprints;
@@ -64,7 +63,7 @@ public class CredentialService {
         this.stores = stores;
         this.sources = sources;
         this.sourceConfig = sourceConfig;
-        this.jobs = jobs;
+        this.checks = checks;
         this.audit = audit;
         this.tx = tx;
         this.clock = clock;
@@ -98,7 +97,7 @@ public class CredentialService {
                 Credential credential = credentials.save(
                         Credential.pending(id, org.id(), subject.id(), spec.id(), reference, fingerprint,
                                 pins.current(org.id(), spec.source()), clock.instant()));
-                jobs.enqueue(VALIDATE_JOB, id.toString());
+                checks.checkNow(id);
                 audit.record(AuditEvent.of(org.id(), AuditAction.CREDENTIAL_SUBMITTED).actor(principal.user().id())
                         .subject(subject.id()).target("credential", id).with("spec", spec.key())
                         .with("specName", spec.name()).detail(spec.name()));
@@ -209,13 +208,51 @@ public class CredentialService {
         CredentialSpec spec = specs.get(credential.organizationId(), credential.specId());
         return tx.executeWrite(status -> {
             Credential pinned = pins.confirm(credential, spec);
-            jobs.enqueue(VALIDATE_JOB, credential.id().toString());
+            checks.checkNow(credential.id());
             audit.record(AuditEvent.of(principal.org().id(), AuditAction.CREDENTIAL_DESTINATION_CONFIRMED)
                     .actor(principal.user().id()).subject(owner.id()).target("credential", credential.id())
                     .with("source", spec.source()).with("hosts", String.join(", ", hosts(spec)))
                     .detail(spec.name()));
             return pinned;
         });
+    }
+
+    /**
+     * Checks the credential with its source again now, instead of at its next scheduled check: after someone fixes its
+     * scopes at the source, it becomes active again without a new value. The check runs in the background within
+     * seconds and is audited as usual. Who may revoke may ask (the owner, any admin, a team's admins); the check reveals
+     * no value.
+     */
+    public Credential recheck(Principal principal, UUID credentialId) {
+        Credential credential = credentials.findByIdAndOrganizationId(credentialId, principal.org().id())
+                .orElseThrow(() -> CredrosterException.notFound("credential"));
+        OrganizationUser owner = owner(credential);
+        if (!access.canRevoke(principal, owner)) {
+            if (access.canReadValues(principal, owner)) {
+                throw CredrosterException.forbidden("only the team's admins can check its credentials again");
+            }
+            throw CredrosterException.notFound("credential");
+        }
+        if (credential.state().isTerminal() || credential.valueReference() == null) {
+            throw CredrosterException.invalid("This value is no longer in Credroster.");
+        }
+        CredentialSpec spec = specs.get(credential.organizationId(), credential.specId());
+        if (destinationHeld(credential, spec)) {
+            throw CredrosterException.conflict("Its source's address changed. Confirm the new address first; "
+                    + "that checks it again.");
+        }
+        return tx.executeWrite(status -> {
+            checks.checkNow(credential.id());
+            audit.record(AuditEvent.of(principal.org().id(), AuditAction.CREDENTIAL_RECHECK_REQUESTED)
+                    .actor(principal.user().id()).subject(owner.id()).target("credential", credential.id())
+                    .with("spec", spec.key()).detail(spec.name()));
+            return credential;
+        });
+    }
+
+    /** Of these credentials, the ones being checked with their source now or about to be. */
+    public java.util.Set<UUID> checking(java.util.Collection<UUID> credentialIds) {
+        return checks.checking(credentialIds);
     }
 
     /** Whether the credential's value is held back because its source's address changed (see DestinationPins). */

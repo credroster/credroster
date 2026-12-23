@@ -69,6 +69,8 @@ const credential: Credential = {
   flaggedIn: null,
   destinationHeld: false,
   destinationHosts: [],
+  checking: false,
+  recheckable: false,
 };
 const policy = (over: Partial<TrustPolicy> = {}): TrustPolicy => ({
   id: 'p1',

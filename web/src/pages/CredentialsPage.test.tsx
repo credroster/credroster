@@ -42,6 +42,8 @@ const base: Credential = {
   flaggedIn: null,
   destinationHeld: false,
   destinationHosts: [],
+  checking: false,
+  recheckable: false,
 };
 
 /** Opens a credential's item so its values show. */
@@ -345,6 +347,49 @@ describe('credentials page', () => {
 
     await waitFor(() => expect(screen.getAllByText('REVOKED').length).toBeGreaterThan(0));
     expect(calls.some((c) => c.key === 'POST /api/credentials/c1/revoke')).toBe(true);
+  });
+
+  it('checks a degraded value again after its scopes were fixed at the source', async () => {
+    let state: 'asked' | 'checking' | 'done' | null = null;
+    const degraded: Credential = {
+      ...base,
+      state: 'DEGRADED',
+      reason: 'granted scopes [read] differ from the spec [read, write]',
+      recheckable: true,
+    };
+    const { calls } = mockApi({
+      'GET /api/context': context,
+      'GET /api/credentials': () => {
+        if (state === 'asked') {
+          state = 'checking';
+          return [{ ...degraded, checking: true }];
+        }
+        return [state === 'checking' || state === 'done' ? ((state = 'done'), base) : degraded];
+      },
+      'POST /api/credentials/c1/recheck': () => {
+        state = 'asked';
+        return { ...degraded, checking: true };
+      },
+    });
+    page();
+    await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Check again' }));
+
+    expect(await screen.findByText('checking with the source')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText('ACTIVE').length).toBeGreaterThan(0), { timeout: 4000 });
+    expect(screen.queryByText('checking with the source')).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.key === 'POST /api/credentials/c1/recheck')).toHaveLength(1);
+  });
+
+  it('offers no check for a value that is no longer in Credroster', async () => {
+    mockApi({
+      'GET /api/context': context,
+      'GET /api/credentials': [{ ...base, state: 'REVOKED', revealable: false, revocable: false }],
+    });
+    page();
+    await open();
+    expect(await screen.findAllByText('REVOKED')).not.toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
   });
 
   it('keeps polling while a credential is pending', async () => {

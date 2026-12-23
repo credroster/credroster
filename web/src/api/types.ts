@@ -126,6 +126,10 @@ export interface Credential {
   destinationHeld: boolean;
   /** The hosts the source now sends values to, when held; empty means the source's built-in address. */
   destinationHosts: string[];
+  /** A check with the source is running or due within seconds (asked for by hand, or because its spec changed). */
+  checking: boolean;
+  /** It still holds a value and is not held back, so it can be checked again by hand. */
+  recheckable: boolean;
 }
 
 export interface Spec {

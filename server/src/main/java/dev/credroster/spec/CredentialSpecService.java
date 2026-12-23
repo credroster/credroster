@@ -4,6 +4,8 @@ import dev.credroster.audit.AuditAction;
 import dev.credroster.audit.AuditEvent;
 import dev.credroster.audit.AuditService;
 import dev.credroster.common.CredrosterException;
+import dev.credroster.credential.Credential;
+import dev.credroster.credential.CredentialChecks;
 import dev.credroster.credential.CredentialRepository;
 import dev.credroster.exchange.ExchangeTokenSpecRepository;
 import dev.credroster.org.Principal;
@@ -32,11 +34,13 @@ public class CredentialSpecService {
     private final CredentialRepository credentials;
     private final ExchangeTokenSpecRepository tokenSpecs;
     private final ApiKeySources apiKeySources;
+    private final CredentialChecks checks;
 
     public CredentialSpecService(CredentialSpecRepository repository, SourceRegistry sources,
                                  SourceConfigService sourceConfig, AuditService audit, Clock clock,
                                  CredentialRepository credentials, ExchangeTokenSpecRepository tokenSpecs,
-                                 ApiKeySources apiKeySources) {
+                                 ApiKeySources apiKeySources, CredentialChecks checks) {
+        this.checks = checks;
         this.apiKeySources = apiKeySources;
         this.credentials = credentials;
         this.tokenSpecs = tokenSpecs;
@@ -108,8 +112,9 @@ public class CredentialSpecService {
     }
 
     /**
-     * Changes a spec. The source stays fixed, since existing credentials were checked by it. New scopes apply to
-     * credentials on their next validation.
+     * Changes a spec. The source stays fixed, since existing credentials were checked by it. When the scopes or whether
+     * unverified credentials are accepted change, every credential of the spec still in use is checked again at once
+     * (in the background): one that no longer matches is degraded, and stops being served, within seconds.
      */
     @Transactional
     public CredentialSpec update(Principal admin, UUID id, String name, @Nullable String description,
@@ -151,7 +156,26 @@ public class CredentialSpecService {
                 .with("allowUnverified", allowUnverified).with("revokeReplaced", updated.revokeReplaced())
                 .detail(trimmed + " scopes=" + updated.scopes() + " allowUnverified=" + allowUnverified
                         + " revokeReplaced=" + updated.revokeReplaced()));
+        if (!current.scopeSet().equals(updated.scopeSet()) || current.allowUnverified() != updated.allowUnverified()) {
+            recheckCredentials(admin, updated);
+        }
         return updated;
+    }
+
+    /**
+     * Brings forward the next check of each of the spec's credentials that still holds a value. Only job rows are
+     * written here, in the caller's transaction; the job runners do the checks and audit each one.
+     */
+    private void recheckCredentials(Principal admin, CredentialSpec spec) {
+        List<Credential> live = credentials.findBySpecIdInAndStateIn(List.of(spec.id()), LIVE).stream()
+                .filter(c -> c.valueReference() != null).toList();
+        if (live.isEmpty()) {
+            return;
+        }
+        live.forEach(c -> checks.checkNow(c.id()));
+        audit.record(AuditEvent.of(spec.organizationId(), AuditAction.SPEC_RECHECK_STARTED).actor(admin.user().id())
+                .target("spec", spec.id()).with("name", spec.name()).with("credentials", live.size())
+                .detail(spec.name() + ": " + live.size() + (live.size() == 1 ? " credential" : " credentials")));
     }
 
     /** Deletes a spec nothing uses yet. Once credentials or exchange tokens refer to it, archive it instead. */

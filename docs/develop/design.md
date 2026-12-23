@@ -139,11 +139,12 @@ email domain). After that, admins edit those on the Settings page and the config
 - rotation policy
 - organization
 
-Admins define, edit, archive and delete specs. The source cannot change after creation, because existing credentials were
-checked by it; changed scopes apply to credentials on their next validation. A spec that any credential or exchange
-token uses cannot be deleted; once all its credentials are revoked, rejected or expired it can be archived instead. An
-archived spec is hidden from the lists people choose from and takes no new credentials, exchange tokens or trust
-policies, but keeps its key, name and history, and can be unarchived.
+Admins define, edit, archive and delete specs. The source cannot change after creation, because existing credentials
+were checked by it. Changing the scopes or `allowUnverified` checks the spec's live credentials again at once (in the
+background); specs have no version, since an admin who changes one wants every credential to conform to it now. A spec
+that any credential or exchange token uses cannot be deleted; once all its credentials are revoked, rejected or expired
+it can be archived instead. An archived spec is hidden from the lists people choose from and takes no new credentials,
+exchange tokens or trust policies, but keeps its key, name and history, and can be unarchived.
 
 ### Credential
 

@@ -57,7 +57,8 @@ unless its spec's **Revoke replaced values** switch is off. Each revoked value s
 it could not be revoked there, revoke it yourself at the source.
 
 Active and degraded credentials are checked again every 6 hours (`credroster.validation.interval`, an ISO-8601
-duration such as `PT6H`).
+duration such as `PT6H`), at once when their spec's scopes change, and whenever someone presses **Check again** (see
+[checks](../concepts.md#checks)).
 
 ## When a source's address changes
 

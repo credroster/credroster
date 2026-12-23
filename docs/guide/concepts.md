@@ -66,6 +66,10 @@ A **credential spec** is what an admin declares: "a GitHub token with `read:pack
 applications use, for example `deploy-key`), a source, the **scopes** the credential must have where the source can
 report them, instructions for the person creating it, and whether credentials the source cannot verify are accepted.
 
+Changing a spec's scopes, or whether it accepts credentials the source cannot verify, checks all of its credentials
+again at once, in the background (see [checks](#checks)). Renaming it or changing its description or instructions
+does not. There is no spec version: a credential is always checked against the spec as it is now.
+
 A spec nothing uses can be deleted. A spec with credentials can be **archived** once none of them is live: it takes no
 new credentials, tokens or trust policies, but keeps its key and history.
 
@@ -95,8 +99,22 @@ it into Credroster.
 | Expired | The source refuses it and its known expiry has passed | no |
 | Revoked | Revoked in Credroster, replaced by a newer value, or found dead at the source | no |
 
-Credroster checks credentials when they are added and every 6 hours after. A source that cannot be reached never
-changes a state; the check is retried.
+### Checks
+
+Credroster checks a credential with its source when it is added, and every 6 hours after
+(`credroster.validation.interval`). It also checks it at once, within seconds:
+
+- when an admin changes its spec's scopes or whether the spec accepts credentials the source cannot verify. Credentials
+  that no longer match become Degraded and stop being served then, not hours later.
+- when someone presses **Check again** on a value (or calls `POST /api/credentials/{id}/recheck`): after fixing a
+  token's scopes at the source, a Degraded value becomes Active again without adding a new one. Its owner, any admin,
+  and a team's admins (for the team's values) may ask, the same people who may revoke it. Team members may not.
+
+A check asked for early replaces the scheduled one: the next scheduled check comes 6 hours after it. While a check is
+waiting or running, the app shows *checking with the source*. Every check is audited (`CREDENTIAL_VALIDATED`); asking
+for one is audited too (`CREDENTIAL_RECHECK_REQUESTED`, and `SPEC_RECHECK_STARTED` with the number of credentials when
+a spec change starts them). A value held back because its source's address changed is checked again once its owner
+confirms the new address, not before. A source that cannot be reached never changes a state; the check is retried.
 
 ### Verified and attested
 

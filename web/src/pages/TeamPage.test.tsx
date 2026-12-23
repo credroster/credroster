@@ -70,6 +70,8 @@ const credential: Credential = {
   flaggedIn: null,
   destinationHeld: false,
   destinationHosts: [],
+  checking: false,
+  recheckable: true,
 };
 
 function page(ctx: Context, t: Team) {
@@ -99,7 +101,7 @@ function page(ctx: Context, t: Team) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('a team', () => {
-  it('shows a member its shared credentials to read, without adding, rotating or revoking', async () => {
+  it('shows a member its shared credentials to read, without adding, rotating, revoking or checking', async () => {
     page(member, team());
     expect(await screen.findByRole('heading', { name: 'team-payments' })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Deploy key' }));
@@ -108,6 +110,7 @@ describe('a team', () => {
     expect(screen.queryByRole('button', { name: /add credential/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /add new value/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rename' })).not.toBeInTheDocument();
   });
 
@@ -117,6 +120,7 @@ describe('a team', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Deploy key' }));
     expect(await screen.findByRole('button', { name: /add new value/i })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Revoke' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
   });
 
   it('warns when it has no team admin', async () => {

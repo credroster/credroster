@@ -82,12 +82,12 @@ export function useOrgContext(as: string | null) {
   });
 }
 
-/** Polls every two seconds while any credential is still being validated. */
+/** Polls every two seconds while any credential is still being validated or checked again. */
 export function useCredentials(as: string | null) {
   return useQuery({
     queryKey: keys.credentials(as),
     queryFn: () => api.get<Credential[]>(withAs('/api/credentials', as)),
-    refetchInterval: (query) => (query.state.data?.some((c) => c.pending) ? 2000 : false),
+    refetchInterval: (query) => (query.state.data?.some((c) => c.pending || c.checking) ? 2000 : false),
     placeholderData: keepPreviousData,
   });
 }
@@ -232,6 +232,18 @@ export function useRevokeCredential(as: string | null) {
       client.invalidateQueries({ queryKey: keys.credentials(as) });
       client.invalidateQueries({ queryKey: keys.identities() });
     },
+  });
+}
+
+/**
+ * Checks a credential with its source again now, for example after its scopes were fixed there. The check runs in the
+ * background; the list polls until it is done.
+ */
+export function useRecheckCredential(as: string | null) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post<Credential>(`/api/credentials/${id}/recheck`),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.credentials(as) }),
   });
 }
 

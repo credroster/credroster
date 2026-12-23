@@ -45,6 +45,8 @@ const credential: Credential = {
   flaggedIn: null,
   destinationHeld: false,
   destinationHosts: [],
+  checking: false,
+  recheckable: false,
 };
 
 const item: ReviewItem = {

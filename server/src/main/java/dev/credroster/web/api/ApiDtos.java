@@ -63,7 +63,14 @@ public final class ApiDtos {
                                  * Its source's address changed since the value was added, so Credroster does not send
                                  * the value there until the owner confirms; {@code destinationHosts} is the new one.
                                  */
-                                boolean destinationHeld, List<String> destinationHosts) {
+                                boolean destinationHeld, List<String> destinationHosts,
+                                /** A check with the source is running or about to (within seconds). */
+                                boolean checking,
+                                /**
+                                 * It can be checked again by hand: it still holds a value and is not held back. Who
+                                 * may ask is checked on the request (the owner, an admin, a team's admins).
+                                 */
+                                boolean recheckable) {
     }
 
     /**

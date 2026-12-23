@@ -26,6 +26,8 @@ public enum AuditAction {
             + "expired token or CLI session, a workload token no trust policy accepts, or a reveal of someone else's "
             + "value", AuditSeverity.WARNING, "application", "via", "spec", "reason"),
     CREDENTIAL_REVOKED("A credential was revoked in Credroster", AuditSeverity.WARNING, "sourceRevocation"),
+    CREDENTIAL_RECHECK_REQUESTED("Someone asked for a credential to be checked with its source again now",
+            AuditSeverity.INFO, "spec"),
 
     // ---- exchange tokens and admin API keys ----
     EXCHANGE_TOKEN_CREATED("An exchange token was created", AuditSeverity.INFO, "application", "expiry"),
@@ -73,6 +75,8 @@ public enum AuditAction {
     // ---- specs, sources, issuers, trust policies ----
     SPEC_CREATED("A spec was created", AuditSeverity.NOTICE, "spec", "name"),
     SPEC_UPDATED("A spec was changed", AuditSeverity.NOTICE, "name", "scopes", "allowUnverified", "revokeReplaced"),
+    SPEC_RECHECK_STARTED("A spec's scopes or verification rule changed, so its credentials are checked again now",
+            AuditSeverity.NOTICE, "name", "credentials"),
     SPEC_DELETED("A spec was deleted", AuditSeverity.NOTICE, "name"),
     SPEC_ARCHIVED("A spec was archived", AuditSeverity.NOTICE, "name"),
     SPEC_UNARCHIVED("A spec was brought back", AuditSeverity.NOTICE, "name"),
