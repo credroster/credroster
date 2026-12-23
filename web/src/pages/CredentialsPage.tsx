@@ -21,6 +21,7 @@ import {
   useCredentialUsage,
   useCredentials,
   useGuide,
+  useRecheckCredential,
   useRevealCredential,
   useRevokeCredential,
   useChoosableSpecs,
@@ -204,6 +205,11 @@ function CredentialItem({
                   new value being checked
                 </Badge>
               )}
+              {shown.checking && !shown.pending && (
+                <Badge variant="light" color="blue" tt="none">
+                  checking with the source
+                </Badge>
+              )}
               <StateBadge state={shown.state} />
             </Group>
             {shown.lastValidatedAt && (
@@ -275,6 +281,7 @@ function ValueRow({
   const { as } = useOrg();
   const reveal = useRevealCredential();
   const revoke = useRevokeCredential(as);
+  const recheck = useRecheckCredential(as);
   const [value, setValue] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -334,6 +341,24 @@ function ValueRow({
       </Table.Td>
       <Table.Td>
         <Group gap="xs" justify="flex-end" wrap="nowrap">
+          {credential.recheckable && canManage && !credential.pending && (
+            <Button
+              size="compact-sm"
+              variant="default"
+              title="Ask the source again now, for example after fixing its scopes there"
+              loading={recheck.isPending || credential.checking}
+              onClick={() =>
+                recheck.mutate(credential.id, {
+                  onSuccess: () =>
+                    notifications.show({ message: 'Checking it with the source. This takes a few seconds.' }),
+                  onError: (error) =>
+                    notifications.show({ color: 'red', title: 'Could not check it', message: error.message }),
+                })
+              }
+            >
+              Check again
+            </Button>
+          )}
           {credential.revealable && (
             <Button
               size="compact-sm"

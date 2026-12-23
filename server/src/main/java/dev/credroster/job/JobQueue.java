@@ -41,6 +41,24 @@ public class JobQueue {
         return repository.insertIfNoPending(UUID.randomUUID(), type, payload, runAt, clock.instant(), key) > 0;
     }
 
+    /**
+     * Makes sure the job with this key runs by {@code runAt}: adds it if none is pending, or brings the pending one
+     * forward. The job keeps one pending copy however often this is called, so a recurring job does not fork.
+     */
+    public void enqueueOrAdvance(String type, String key, String payload, Instant runAt) {
+        if (!enqueueOnce(type, key, payload, runAt)) {
+            repository.advancePending(key, runAt);
+        }
+    }
+
+    /** Of these keys, the ones whose job is running or due now. */
+    public java.util.Set<String> dueKeys(java.util.Collection<String> keys) {
+        if (keys.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return java.util.Set.copyOf(repository.findDueKeys(keys, clock.instant()));
+    }
+
     /** Claims the next due job and marks it RUNNING in one transaction. */
     @Transactional
     public Optional<Job> claim() {

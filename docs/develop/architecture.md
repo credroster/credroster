@@ -169,7 +169,10 @@ Settings are sections, each with its own endpoint under `/api/admin/settings/...
    (`Inspection`: live, dead or unknown; scopes; expiry; source account).
 3. `VerdictEvaluator` turns the facts and the spec into a verdict; `CredentialValidator` applies it to the credential's
    state and audits the change. Rejected values are deleted from the secret store.
-4. Active and degraded credentials are re-validated every `credroster.validation.interval` (default 6 hours).
+4. Active and degraded credentials are re-validated every `credroster.validation.interval` (default 6 hours). Each
+   credential has at most one pending check job, keyed `credential.validate:<id>` (`CredentialChecks`, V30). Changing
+   a spec's scopes or `allowUnverified`, and `POST /api/credentials/{id}/recheck`, bring that job forward to now
+   instead of adding one, so the recurring chain never forks.
 
 The rules, per source, are in [sources](../guide/sources/README.md).
 

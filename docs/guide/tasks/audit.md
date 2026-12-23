@@ -62,6 +62,7 @@ in the server log.
 | `CREDENTIAL_READ` | An application, workload or CLI session read a credential's value | info | `application`, `via`, `team` |
 | `CREDENTIAL_READ_REFUSED` | A known caller was refused a credential: a token outside its specs, a revoked or expired token or CLI session, a workload token no trust policy accepts, or a reveal of someone else's value | warning | `application`, `via`, `spec`, `reason` |
 | `CREDENTIAL_REVOKED` | A credential was revoked in Credroster | warning | `sourceRevocation` |
+| `CREDENTIAL_RECHECK_REQUESTED` | Someone asked for a credential to be checked with its source again now | info | `spec` |
 | `EXCHANGE_TOKEN_CREATED` | An exchange token was created | info | `application`, `expiry` |
 | `EXCHANGE_TOKEN_REVOKED` | An exchange token was revoked | warning | `application` |
 | `CLI_SESSION_CREATED` | A person signed the CLI in with the browser | info | `client`, `expiry` |
@@ -92,6 +93,7 @@ in the server log.
 | `LEAK_CHECKED` | A value was looked up as leaked | depends | `credentialsMatched`, `tokenMatched` |
 | `SPEC_CREATED` | A spec was created | notice | `spec`, `name` |
 | `SPEC_UPDATED` | A spec was changed | notice | `name`, `scopes`, `allowUnverified`, `revokeReplaced` |
+| `SPEC_RECHECK_STARTED` | A spec's scopes or verification rule changed, so its credentials are checked again now | notice | `name`, `credentials` |
 | `SPEC_DELETED` | A spec was deleted | notice | `name` |
 | `SPEC_ARCHIVED` | A spec was archived | notice | `name` |
 | `SPEC_UNARCHIVED` | A spec was brought back | notice | `name` |

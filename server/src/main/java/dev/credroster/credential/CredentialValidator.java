@@ -64,7 +64,7 @@ public class CredentialValidator {
     private final SecretStoreRegistry stores;
     private final SourceRegistry sources;
     private final SourceConfigService sourceConfig;
-    private final dev.credroster.job.JobQueue jobs;
+    private final CredentialChecks checks;
     private final AuditService audit;
     private final Notifications notifications;
     private final Clock clock;
@@ -76,7 +76,7 @@ public class CredentialValidator {
                                CredentialSpecRepository specs,
                                OrganizationRepository organizations, SecretStoreRegistry stores,
                                SourceRegistry sources, SourceConfigService sourceConfig,
-                               dev.credroster.job.JobQueue jobs, AuditService audit,
+                               CredentialChecks checks, AuditService audit,
                                Notifications notifications, Clock clock,
                                @Value("${credroster.validation.interval:PT6H}") Duration interval,
                                DestinationPins pins) {
@@ -89,7 +89,7 @@ public class CredentialValidator {
         this.stores = stores;
         this.sources = sources;
         this.sourceConfig = sourceConfig;
-        this.jobs = jobs;
+        this.checks = checks;
         this.audit = audit;
         this.notifications = notifications;
         this.clock = clock;
@@ -219,7 +219,7 @@ public class CredentialValidator {
             discardValue(org, next);
         }
         if (next.state() == CredentialState.ACTIVE || next.state() == CredentialState.DEGRADED) {
-            jobs.enqueue(CredentialService.VALIDATE_JOB, credential.id().toString(), now.plus(interval));
+            checks.scheduleNext(credential.id(), now.plus(interval));
         }
         if (next.state() == CredentialState.ACTIVE) {
             retireOlderValues(org, spec, next);

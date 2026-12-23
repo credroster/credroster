@@ -81,14 +81,15 @@ confirm such a token works but not what it may do, so it is **unverifiable**:
 
 GitHub reports when a token expires; Credroster shows it. Every 6 hours Credroster checks the token again. If GitHub
 starts refusing it, the credential becomes **Expired** (when its expiry has passed) or **Revoked** (otherwise). If its
-scopes change, it becomes **Degraded**.
+scopes change, or the spec's scopes change, it becomes **Degraded**. GitHub lets you edit a classic token's scopes: fix
+them there, then press **Check again** on the value, and it becomes **Active** again without a new token.
 
 ## Troubleshooting
 
 | Shown on the credential | Cause and fix |
 |---|---|
 | `the source rejected the credential` | GitHub answered 401: the token is wrong, revoked or expired. Create a new one. |
-| `granted scopes [...] differ from the spec [...]` | The token has different scopes. Create one with exactly the spec's scopes. |
+| `granted scopes [...] differ from the spec [...]` | The token has different scopes. Create one with exactly the spec's scopes. For a Degraded value, you can instead edit the token's scopes at GitHub and press **Check again**. |
 | `the source cannot verify this credential's scopes and the spec does not allow that` | A fine-grained token was used. Use a classic token, or allow unverified credentials on the spec. |
 | `this credential belongs to a different github account than your existing credentials` | Use a token from the same GitHub account as your other GitHub credentials. |
 | Stays **Pending**, `not checked yet: ...` | Credroster could not get an answer from GitHub; the text after the colon is GitHub's own message. `GitHub answered 403: API rate limit exceeded` means waiting; a 403 about an IP allow list means Credroster's address must be allowed; no answer at all means a network, proxy, or GitHub Enterprise address problem. It is tried again every 15 minutes. |

@@ -158,6 +158,14 @@ class TeamsApiTest extends ApiTestSupport {
                 org.code())).get("value"), "members read");
         assertEquals(HttpStatus.FORBIDDEN, status(post("/api/credentials/" + credentialId + "/revoke", Map.of(),
                 carol, org.code())), "members do not revoke");
+        assertEquals(HttpStatus.FORBIDDEN, status(post("/api/credentials/" + credentialId + "/recheck", Map.of(),
+                carol, org.code())), "members do not ask for checks either");
+        Map<String, Object> rechecked = json(post("/api/credentials/" + credentialId + "/recheck", Map.of(), bob,
+                org.code()));
+        assertEquals(true, rechecked.get("checking"), "team admins do");
+        assertEquals(true, rechecked.get("recheckable"));
+        jobs.runDue();
+        assertEquals(false, json(get("/api/credentials/" + credentialId, bob, org.code())).get("checking"));
         assertEquals(HttpStatus.FORBIDDEN, status(get("/api/credentials?as=" + teamId, DAVE, org.code())));
         assertEquals(HttpStatus.NOT_FOUND, status(post("/api/credentials/" + credentialId + "/reveal", Map.of(),
                 DAVE, org.code())));

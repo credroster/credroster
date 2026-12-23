@@ -6,7 +6,7 @@ What is built and what is next. Credroster is an early, working product for one 
 
 | Area | What |
 |---|---|
-| Specs and credentials | Admins declare specs; people add matching credentials, checked with the source when added and every few hours. |
+| Specs and credentials | Admins declare specs; people add matching credentials, checked with the source when added, every few hours, at once when the spec's scopes change, and on **Check again**. |
 | Sources | GitHub (classic tokens), GitLab, Gitea, Forgejo, Cloudflare, and API key sources (25 presets). See [sources](guide/sources/README.md). |
 | Secret stores | Credroster's own store, OpenBao, HashiCorp Vault, AWS Secrets Manager, Azure Key Vault, Google Secret Manager. Azure and Google are not yet tried against a real vault or project. |
 | Reading credentials | Exchange tokens, and workload identity: CI jobs, pods and agents read with their own OIDC token. |

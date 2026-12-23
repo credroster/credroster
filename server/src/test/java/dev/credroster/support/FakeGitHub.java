@@ -15,6 +15,7 @@ public class FakeGitHub implements AutoCloseable {
     private final Map<String, String> logins = new ConcurrentHashMap<>();
     private final java.util.Set<String> fineGrained = ConcurrentHashMap.newKeySet();
     private final java.util.Set<String> revoked = ConcurrentHashMap.newKeySet();
+    private final Map<String, String> scopes = new ConcurrentHashMap<>();
 
     public FakeGitHub() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -25,7 +26,8 @@ public class FakeGitHub implements AutoCloseable {
                     .getBytes(StandardCharsets.UTF_8);
             // Classic tokens report their scopes; fine-grained ones do not send the header at all.
             if (login != null && !fineGrained.contains(auth.replace("Bearer ", ""))) {
-                exchange.getResponseHeaders().add("X-OAuth-Scopes", "");
+                exchange.getResponseHeaders().add("X-OAuth-Scopes",
+                        scopes.getOrDefault(auth.replace("Bearer ", ""), ""));
             }
             exchange.sendResponseHeaders(login == null ? 401 : 200, body.length);
             exchange.getResponseBody().write(body);
@@ -59,6 +61,12 @@ public class FakeGitHub implements AutoCloseable {
 
     public void token(String token, String login) {
         logins.put(token, login);
+    }
+
+    /** A classic token with these scopes; call again to change them, as someone editing the token at GitHub would. */
+    public void token(String token, String login, String... granted) {
+        logins.put(token, login);
+        scopes.put(token, String.join(", ", granted));
     }
 
     /** A fine-grained token: it works, but GitHub does not say what it may do. */

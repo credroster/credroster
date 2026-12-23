@@ -70,7 +70,8 @@ public class CredentialsApiController {
         OrganizationUser subject = api.subject(principal, as);
         List<Credential> held = credentials.list(principal, ApiSupport.parse(as));
         Map<UUID, String> flagged = reviews.flagged(principal.org().id(), subject.id(), held);
-        return held.stream().map(c -> toDto(c, bySpec, flagged.get(c.id()))).toList();
+        java.util.Set<UUID> checking = credentials.checking(held.stream().map(Credential::id).toList());
+        return held.stream().map(c -> toDto(c, bySpec, flagged.get(c.id()), checking.contains(c.id()))).toList();
     }
 
     /**
@@ -129,6 +130,16 @@ public class CredentialsApiController {
         return toDto(credentials.confirmDestination(principal, id), specsById(principal));
     }
 
+    /**
+     * Checks the credential with its source again now, for example after its scopes were fixed there. The check runs in
+     * the background; the credential comes back with {@code checking} set.
+     */
+    @Post("/{id}/recheck")
+    public CredentialDto recheck(HttpRequest<?> request, Authentication authentication, @PathVariable UUID id) {
+        Principal principal = api.principal(request, authentication);
+        return toDto(credentials.recheck(principal, id), specsById(principal));
+    }
+
     @Post("/{id}/revoke")
     public CredentialDto revoke(HttpRequest<?> request, Authentication authentication, @PathVariable UUID id) {
         Principal principal = api.principal(request, authentication);
@@ -141,12 +152,13 @@ public class CredentialsApiController {
     }
 
     CredentialDto toDto(Credential c, Map<UUID, CredentialSpec> specs) {
-        return toDto(c, specs, null);
+        return toDto(c, specs, null, credentials.checking(List.of(c.id())).contains(c.id()));
     }
 
-    CredentialDto toDto(Credential c, Map<UUID, CredentialSpec> specs, @Nullable String flaggedIn) {
+    CredentialDto toDto(Credential c, Map<UUID, CredentialSpec> specs, @Nullable String flaggedIn, boolean checking) {
         CredentialSpec spec = specs.get(c.specId());
         boolean held = spec != null && credentials.destinationHeld(c, spec);
+        boolean recheckable = spec != null && !held && !c.state().isTerminal() && c.valueReference() != null;
         return new CredentialDto(c.id().toString(), c.specId().toString(),
                 spec == null ? "(deleted spec)" : spec.name(), spec == null ? "" : spec.source(),
                 c.state().name(), c.stateReason(), c.verification() == null ? null : c.verification().name(),
@@ -158,6 +170,7 @@ public class CredentialsApiController {
                 // it in their reason instead.
                 CredentialValidator.REPLACED.equals(c.sourceRevocation())
                         || CredentialValidator.REVOKED_AT_PROVIDER.equals(c.sourceRevocation()) ? null
-                        : c.sourceRevocation(), flaggedIn, held, held ? credentials.hosts(spec) : List.of());
+                        : c.sourceRevocation(), flaggedIn, held, held ? credentials.hosts(spec) : List.of(),
+                checking && !c.state().isTerminal(), recheckable);
     }
 }

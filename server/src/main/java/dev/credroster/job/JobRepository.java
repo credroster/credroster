@@ -34,6 +34,20 @@ public interface JobRepository extends CrudRepository<Job, UUID> {
             """, nativeQuery = true)
     int insertIfNoPending(UUID id, String type, String payload, Instant runAt, Instant createdAt, String singletonKey);
 
+    /** Moves the pending job with this key to {@code runAt} if that is sooner. Returns the rows changed (0 or 1). */
+    @Query(value = """
+            UPDATE job SET run_at = LEAST(run_at, :runAt) WHERE singleton_key = :singletonKey AND status = 'PENDING'
+            """, nativeQuery = true)
+    int advancePending(String singletonKey, Instant runAt);
+
+    /** Of these keys, the ones whose job is running, or pending and due by {@code now}. */
+    @Query(value = """
+            SELECT singleton_key FROM job
+            WHERE singleton_key IN (:singletonKeys)
+              AND (status = 'RUNNING' OR (status = 'PENDING' AND run_at <= :now))
+            """, nativeQuery = true)
+    java.util.List<String> findDueKeys(java.util.Collection<String> singletonKeys, Instant now);
+
     long countBySingletonKeyAndStatus(String singletonKey, JobStatus status);
 
     long countByStatus(JobStatus status);

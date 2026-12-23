@@ -41,7 +41,7 @@ Group changes at the identity provider, including leaving an admin group, apply 
 
 | Property | Default | Meaning |
 |---|---|---|
-| `credroster.validation.interval` | `PT6H` | How often active and degraded credentials are checked again. |
+| `credroster.validation.interval` | `PT6H` | How often active and degraded credentials are checked again. A spec change or **Check again** checks them at once; the next scheduled check then comes this long after. |
 | `credroster.validation.pending-retry` | `PT15M` | How often a credential that could not be checked yet is tried again, after quick retries at 30 seconds, 1 and 2 minutes. |
 | `credroster.notifications.sweep-interval` | `P1D` | How often expiring items are announced and notices resolved. |
 | `credroster.access-reviews.remind-interval` | `PT6H` | How often Credroster looks for access review reminders to send. |

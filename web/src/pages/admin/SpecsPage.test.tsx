@@ -184,9 +184,33 @@ describe('archiving specs', () => {
 
     // Row actions live in a compact menu; archive the live spec from it.
     await userEvent.click(screen.getByRole('button', { name: 'Actions for Live spec' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Archive', hidden: true }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Archive spec' }));
     await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/specs/s1/archive')).toBe(true));
+  });
+
+  it('says that changing the rules checks its credentials again, and that a rename does not', async () => {
+    const { calls } = mockApi({
+      'GET /api/context': admin,
+      'GET /api/specs': [live],
+      'GET /api/admin/sources': sources,
+      'PUT /api/specs/s1': { ...live, allowUnverified: false },
+    });
+    page();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Live spec' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit', hidden: true }));
+    let dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('switch', { name: /^Accept credentials the source cannot verify/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /save/i }));
+    expect(await screen.findByText('Spec saved. Its credentials are being checked again now.')).toBeInTheDocument();
+    expect(calls.find((c) => c.key === 'PUT /api/specs/s1')?.body).toMatchObject({ allowUnverified: false });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Live spec' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit', hidden: true }));
+    dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Description'), 'Read packages');
+    await userEvent.click(within(dialog).getByRole('button', { name: /save/i }));
+    expect(await screen.findByText('Spec saved.')).toBeInTheDocument();
   });
 
   it('unarchives a spec', async () => {
@@ -200,7 +224,7 @@ describe('archiving specs', () => {
     await userEvent.click(await screen.findByRole('switch', { name: 'Show archived (1)' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for Old spec' }));
     // An archived spec's menu offers Unarchive instead of Archive.
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Unarchive' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Unarchive', hidden: true }));
     await waitFor(() => expect(calls.some((c) => c.key === 'POST /api/specs/s2/unarchive')).toBe(true));
   });
 });

@@ -11,6 +11,7 @@ group it sends over SCIM. Credroster never adds or removes members.
 |---|---|---|---|---|
 | Set what makes a team, choose team admins | yes | — | — | — |
 | Add, rotate and revoke the team's shared credentials | yes | yes | — | — |
+| Check a shared credential with its source again ([**Check again**](../concepts.md#checks)) | yes | yes | — | — |
 | Read the team's shared credentials | yes, audited | yes | yes | — |
 | See the team and who was last seen in it | yes | yes | yes | — |
 

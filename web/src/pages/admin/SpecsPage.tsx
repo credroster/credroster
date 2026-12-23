@@ -290,7 +290,17 @@ function SpecForm({ spec, onDone }: { spec?: Spec; onDone: () => void }) {
           onSubmit={form.onSubmit((values) => {
             if (spec) {
               const { source: _provider, key: _key, ...changes } = values;
-              update.mutate({ id: spec.id, ...changes }, { onSuccess: done('Spec saved.') });
+              const sameScopes =
+                changes.scopes.length === spec.scopes.length && changes.scopes.every((s) => spec.scopes.includes(s));
+              const rulesChanged = !sameScopes || changes.allowUnverified !== spec.allowUnverified;
+              update.mutate(
+                { id: spec.id, ...changes },
+                {
+                  onSuccess: done(
+                    rulesChanged ? 'Spec saved. Its credentials are being checked again now.' : 'Spec saved.',
+                  ),
+                },
+              );
             } else {
               create.mutate(values, { onSuccess: done('Spec created.') });
             }
@@ -399,7 +409,9 @@ function ScopeField({
   onChange: (scopes: string[]) => void;
 }) {
   if (!source) return null;
-  const later = editing ? ' Existing credentials are checked against new scopes on their next validation.' : '';
+  const later = editing
+    ? ' Changing them checks existing credentials again at once: any that no longer match are degraded and stop being served.'
+    : '';
   if (!source.scopes.checked) {
     return (
       <Text size="sm" c="dimmed">
