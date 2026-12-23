@@ -32,6 +32,13 @@ and what an attacker gets from each part of a deployment.
 - [GitLab](guide/sources/gitlab.md): personal, project and group access tokens (verified), self-managed GitLab.
 - [Gitea](guide/sources/gitea.md): access tokens (attested; cannot revoke at Gitea).
 - [Forgejo](guide/sources/forgejo.md): access tokens (verified on a recent Forgejo; cannot revoke at Forgejo).
+- [Buildkite](guide/sources/buildkite.md): API access tokens (verified; revokes at Buildkite).
+- [OpenBao and HashiCorp Vault](guide/sources/openbao-vault.md): tokens, checked against their policies (verified;
+  revokes at the server).
+- [Pocket ID](guide/sources/pocket-id.md): API keys, Pocket ID 3.0 or later (verified when a key is its account's
+  only one; cannot revoke at Pocket ID).
+- [Atlassian](guide/sources/atlassian.md): Jira and Confluence Cloud API tokens (attested; cannot revoke at
+  Atlassian).
 - [API key sources](guide/sources/api-key.md): one per service (OpenAI, Datadog, an internal API...), checked with a
   probe URL; 25 presets.
 

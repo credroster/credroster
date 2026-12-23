@@ -7,7 +7,7 @@ What is built and what is next. Credroster is an early, working product for one 
 | Area | What |
 |---|---|
 | Specs and credentials | Admins declare specs; people add matching credentials, checked with the source when added and every few hours. |
-| Sources | GitHub (classic tokens), GitLab, Gitea, Forgejo, Cloudflare, and API key sources (25 presets). See [sources](guide/sources/README.md). |
+| Sources | GitHub (classic tokens), GitLab, Gitea, Forgejo, Cloudflare, Buildkite, OpenBao and HashiCorp Vault tokens, Pocket ID 3 API keys, Atlassian Cloud API tokens, and API key sources (25 presets). Buildkite, OpenBao, Vault, Pocket ID and Atlassian are unit-tested against their documented APIs, not yet tried against real services. See [sources](guide/sources/README.md). |
 | Secret stores | Credroster's own store, OpenBao, HashiCorp Vault, AWS Secrets Manager, Azure Key Vault, Google Secret Manager. Azure and Google are not yet tried against a real vault or project. |
 | Reading credentials | Exchange tokens, and workload identity: CI jobs, pods and agents read with their own OIDC token. |
 | CLI | `login` (in the browser or with a token), `ls`, `get`, `env`, `run`, `inject`, with log masking in CI. Releases are signed and have build provenance. In [credroster-cli](https://github.com/credroster/credroster-cli). |

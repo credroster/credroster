@@ -13,6 +13,31 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { parseSettings, settingsToText } from '../../lib/format';
 
+/** What the base URL means for each source. */
+const BASE_URL_HELP: Record<string, string> = {
+  github: 'For GitHub Enterprise, for example https://ghe.example.com/api/v3.',
+  gitlab: 'For self-managed GitLab, for example https://gitlab.example.com/api/v4.',
+  gitea: 'Your Gitea address, for example https://gitea.example.com. Empty means gitea.com.',
+  forgejo: 'Your Forgejo address, for example https://forgejo.example.com. Empty means codeberg.org.',
+  cloudflare: 'Leave empty: Cloudflare’s API is https://api.cloudflare.com/client/v4.',
+  buildkite: 'Leave empty: Buildkite’s API is https://api.buildkite.com.',
+  openbao: 'The OpenBao address, for example https://bao.example.com.',
+  vault: 'The Vault address, for example https://vault.example.com.',
+  'pocket-id': 'Your Pocket ID address, for example https://id.example.com.',
+  atlassian: 'Your Atlassian site, for example https://example.atlassian.net.',
+};
+
+/** Sources that have no public default, so specs need a base URL. */
+const BASE_URL_REQUIRED = new Set(['openbao', 'vault', 'pocket-id', 'atlassian']);
+
+/** The settings each source reads, beyond the base URL. */
+const SETTINGS_HELP: Record<string, string> = {
+  cloudflare: 'For account-owned tokens: accountId=<32-character account id>.',
+  openbao: 'For a namespace: namespace=<path>.',
+  vault: 'For a namespace: namespace=<path>.',
+  atlassian: 'product=jira (the default) or product=confluence.',
+};
+
 /** What the settings of an API key source mean, shown in its configure form. */
 const API_KEY_SETTINGS_HELP =
   'probeUrl (required): GET with the key, 2xx means it works. authHeader (default Authorization). authScheme ' +
@@ -245,20 +270,8 @@ function ProviderForm({ source, onDone }: { source: Source; onDone: () => void }
       <Stack>
         {!apiKey && (
           <TextInput
-            label="Base URL (optional)"
-            description={
-              source.id === 'github'
-                ? 'For GitHub Enterprise, for example https://ghe.example.com/api/v3.'
-                : source.id === 'gitlab'
-                  ? 'For self-managed GitLab, for example https://gitlab.example.com/api/v4.'
-                  : source.id === 'gitea'
-                    ? 'Your Gitea address, for example https://gitea.example.com. Empty means gitea.com.'
-                    : source.id === 'forgejo'
-                      ? 'Your Forgejo address, for example https://forgejo.example.com. Empty means codeberg.org.'
-                      : source.id === 'cloudflare'
-                        ? 'Leave empty: Cloudflare’s API is https://api.cloudflare.com/client/v4.'
-                        : undefined
-            }
+            label={BASE_URL_REQUIRED.has(source.id) ? 'Base URL' : 'Base URL (optional)'}
+            description={BASE_URL_HELP[source.id]}
             {...form.getInputProps('baseUrl')}
           />
         )}
@@ -267,9 +280,7 @@ function ProviderForm({ source, onDone }: { source: Source; onDone: () => void }
           description={
             apiKey
               ? `One key=value per line. ${API_KEY_SETTINGS_HELP}`
-              : source.id === 'cloudflare'
-                ? 'One key=value per line. For account-owned tokens: accountId=<32-character account id>.'
-                : 'One key=value per line.'
+              : `One key=value per line.${SETTINGS_HELP[source.id] ? ` ${SETTINGS_HELP[source.id]}` : ''}`
           }
           autosize
           minRows={4}

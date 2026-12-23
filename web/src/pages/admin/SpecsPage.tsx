@@ -360,7 +360,9 @@ function SpecForm({ spec, onDone }: { spec?: Spec; onDone: () => void }) {
                       ? 'Older Forgejo instances cannot report a token’s scopes; then the credential is attested.'
                       : form.values.source === 'cloudflare'
                         ? 'A Cloudflare token reports its permissions only with API Tokens Read (Account API Tokens Read for account-owned tokens). Without that scope in the spec, turn this on.'
-                        : undefined
+                        : form.values.source === 'pocket-id'
+                          ? 'A Pocket ID key reports its permissions only with account:api-keys, and only while it is its account’s only key. Without that scope in the spec, turn this on.'
+                          : undefined
                 }
                 {...form.getInputProps('allowUnverified', { type: 'checkbox' })}
               />
