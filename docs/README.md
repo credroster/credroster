@@ -39,6 +39,7 @@ and what an attacker gets from each part of a deployment.
   only one; cannot revoke at Pocket ID).
 - [Atlassian](guide/sources/atlassian.md): Jira and Confluence Cloud API tokens (attested; cannot revoke at
   Atlassian).
+- [Static secrets](guide/sources/static.md): secrets no service can check, stored and served without a check.
 - [API key sources](guide/sources/api-key.md): one per service (OpenAI, Datadog, an internal API...), checked with a
   probe URL; 25 presets.
 

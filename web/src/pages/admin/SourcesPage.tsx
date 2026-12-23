@@ -30,6 +30,9 @@ const BASE_URL_HELP: Record<string, string> = {
 /** Sources that have no public default, so specs need a base URL. */
 const BASE_URL_REQUIRED = new Set(['openbao', 'vault', 'pocket-id', 'atlassian']);
 
+/** Sources with no address or settings: their row has no Configure button. */
+const NOTHING_TO_CONFIGURE = new Set(['static']);
+
 /** The settings each source reads, beyond the base URL. */
 const SETTINGS_HELP: Record<string, string> = {
   cloudflare: 'For account-owned tokens: accountId=<32-character account id>.',
@@ -96,7 +99,11 @@ export function SourcesPage() {
                       </Text>
                     </Table.Td>
                     <Table.Td>
-                      {Object.keys(source.settings).filter((k) => k !== 'name').length === 0 ? (
+                      {NOTHING_TO_CONFIGURE.has(source.id) ? (
+                        <Text size="sm" c="dimmed">
+                          Nothing to configure
+                        </Text>
+                      ) : Object.keys(source.settings).filter((k) => k !== 'name').length === 0 ? (
                         <Text size="sm" c="dimmed">
                           Not configured
                         </Text>
@@ -112,9 +119,11 @@ export function SourcesPage() {
                     </Table.Td>
                     <Table.Td>
                       <Group gap={4} justify="flex-end" wrap="nowrap">
-                        <Button size="compact-sm" variant="default" onClick={() => setEditing(source)}>
-                          Configure
-                        </Button>
+                        {!NOTHING_TO_CONFIGURE.has(source.id) && (
+                          <Button size="compact-sm" variant="default" onClick={() => setEditing(source)}>
+                            Configure
+                          </Button>
+                        )}
                         {source.kind === 'apikey' && (
                           <Button
                             size="compact-sm"

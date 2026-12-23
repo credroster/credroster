@@ -41,7 +41,8 @@ The older single **Generic API key** source (id `apikey`) still works the same w
 
 The probe URL must be public `https` (see
 [which addresses sources may call](README.md#which-addresses-sources-may-call)). Specs for a source cannot be
-created until its `probeUrl` is set.
+created until its `probeUrl` is set. For a secret with no URL to check it against, use a
+[static secret](static.md) instead.
 
 ### Examples
 

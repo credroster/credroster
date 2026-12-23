@@ -1,7 +1,8 @@
 # Sources
 
 A source is the service a credential belongs to: GitHub, GitLab, Gitea, Forgejo, Cloudflare, Buildkite, OpenBao or
-HashiCorp Vault, Pocket ID, Atlassian, or any HTTP API that takes a key.
+HashiCorp Vault, Pocket ID, Atlassian, or any HTTP API that takes a key. A static secret, which no service can check,
+has a source too.
 Each credential spec names one source, and the source decides how Credroster checks a credential for that spec.
 
 | Source | Id | What Credroster can check | Guide |
@@ -15,6 +16,7 @@ Each credential spec names one source, and the source decides how Credroster che
 | [OpenBao and HashiCorp Vault](openbao-vault.md) | `openbao`, `vault` | The token works, its exact policies (its own and its identity's), its expiry, and its entity. Revokes at the server | [openbao-vault.md](openbao-vault.md) |
 | [Pocket ID](pocket-id.md) | `pocket-id` | The API key works and which user it belongs to; its exact permissions and expiry when it has `account:api-keys` and is its account's only key (otherwise attested). Pocket ID 3.0 or later. Cannot revoke at Pocket ID | [pocket-id.md](pocket-id.md) |
 | [Atlassian](atlassian.md) | `atlassian` | The API token (classic or scoped) works and which Atlassian account it belongs to (attested: Atlassian cannot report scopes or expiry). Cannot revoke at Atlassian | [atlassian.md](atlassian.md) |
+| [Static secrets](static.md) | `static` | Nothing: the value is stored and served without any check (attested). Cannot revoke at a source | [static.md](static.md) |
 | [API key sources](api-key.md) | `apikey:<key>`, and the original `apikey` | The key works (a probe request succeeds). One source per service, from 25 presets (OpenAI, Datadog, Cloudflare, ...) or your own settings | [api-key.md](api-key.md) |
 
 Admins configure sources on **Secrets → Sources** and define specs on **Secrets → Specs**.
@@ -95,7 +97,7 @@ infrastructure change. The pin is the backstop for a change that skips that revi
   that it matches the spec. For GitHub, a spec accepts attested credentials (fine-grained tokens) only when **Accept
   credentials the source cannot verify** is switched on; the same switch decides for a Forgejo that cannot report a
   token's scopes, for a Cloudflare token without API Tokens Read and for a Pocket ID key that cannot report its
-  permissions. Gitea, Atlassian and API key specs always accept them, since nothing else is possible.
+  permissions. Gitea, Atlassian, static secret and API key specs always accept them, since nothing else is possible.
 
 ## Which addresses sources may call
 
